@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "apps/api/**"
+      - "deploy/Caddyfile"
   # Boton "Run workflow" en la pestaña Actions -- solo para poder probar el
   # despliegue una vez de punta a punta sin esperar un push real a apps/api.
   workflow_dispatch: {}
@@ -72,3 +73,15 @@ jobs:
             docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
             docker compose -f docker-compose.prod.yml up -d api
             docker image prune -f
+            # Caddy monta ~/ingefact/Caddyfile (no versionado). Se valida el
+            # del repo en un contenedor aparte antes de tocar el que esta en
+            # uso; cp (no mv) conserva el inode del bind mount; reload no
+            # corta conexiones.
+            if ! cmp -s deploy/Caddyfile Caddyfile; then
+              docker compose -f docker-compose.prod.yml run --rm --no-deps -T \
+                -v "$PWD/deploy/Caddyfile:/tmp/Caddyfile:ro" caddy \
+                caddy validate --config /tmp/Caddyfile --adapter caddyfile
+              cp Caddyfile Caddyfile.bak
+              cp deploy/Caddyfile Caddyfile
+              docker compose -f docker-compose.prod.yml exec -T -w /etc/caddy caddy caddy reload
+            fi
