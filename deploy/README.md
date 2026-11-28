@@ -25,6 +25,7 @@ Usuario → Cloudflare (proxy) → Caddy (80/443, HTTPS) → api:8000 (uvicorn) 
 |---|---|---|
 | `Caddyfile` | `~/ingefact/Caddyfile` | Versionado (2026-09-24) |
 | `docker-compose.prod.yml` | `~/ingefact/docker-compose.prod.yml` | Versionado sin secretos (2026-11-28). Se copia a mano (ver abajo) |
+| `backup.sh` | cron de `ingefact`, todos los días 03:00 UTC | Versionado (2026-11-28) |
 | `prod.env.example` | `~/ingefact/.env` | Plantilla: solo nombres de variables, los valores viven en el servidor |
 | — | `~/ingefact/apps/api/.env` | Config del API; plantilla en `apps/api/.env.example` |
 
@@ -75,6 +76,42 @@ cd ~/ingefact && docker compose -f docker-compose.prod.yml up -d
 `cp docker-compose.prod.yml.bak docker-compose.prod.yml`. `up -d` solo recrea
 los servicios cuya configuración cambió.
 
+## Respaldo de la base de datos
+
+`deploy/backup.sh` corre a las 03:00 UTC (cron del usuario `ingefact`):
+`pg_dump --format=custom` → `b2:ingefact-backups-prod/pg/AAAA/MM/` en
+Backblaze B2 (bucket privado, cifrado, guarda todas las versiones) y un ping a
+healthchecks.io, que avisa si un día no llega. Log: `~/backup.log`. Como corre
+desde `deploy/`, el deploy lo mantiene al día.
+
+Lo que se pierde en el peor caso: lo hecho desde el último respaldo (hasta
+24 h).
+
+### Probar una restauración (sin tocar producción)
+
+Restaura un respaldo en un Postgres temporal y compara con producción; los
+datos no salen del servidor. Cambia la fecha por la del respaldo a probar:
+
+```bash
+cd ~/ingefact && F=ingefact-2026-11-28.dump && Q="select 'empresas', count(*)::text from empresas union all select 'facturas', count(*)::text from facturas union all select 'migracion', version_num from alembic_version"   && rclone copy b2:ingefact-backups-prod/pg/2026/11/$F /tmp/   && docker run -d --name restore-test --memory 512m -e POSTGRES_PASSWORD=prueba postgres:16-alpine >/dev/null && sleep 10   && docker cp /tmp/$F restore-test:/tmp/r.dump   && docker exec restore-test pg_restore -U postgres -d postgres --create --no-owner --no-privileges /tmp/r.dump   && docker exec restore-test psql -U postgres -d ingefact -tAc "$Q"   && docker compose -f docker-compose.prod.yml exec -T postgres psql -U ingefact -d ingefact -tAc "$Q";   docker rm -f restore-test >/dev/null; rm -f /tmp/$F
+```
+
+Última prueba: 2026-11-28, respaldo del mismo día; misma migración, conteos
+coherentes.
+
+### Restaurar de verdad (desastre)
+
+Con el servidor nuevo levantado según la sección siguiente y **el API
+detenido** (`docker compose -f docker-compose.prod.yml stop api`):
+
+```bash
+cd ~/ingefact && rclone copy b2:ingefact-backups-prod/pg/AAAA/MM/ingefact-AAAA-MM-DD.dump /tmp/
+docker cp /tmp/ingefact-AAAA-MM-DD.dump ingefact-postgres:/tmp/r.dump
+docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U ingefact -d ingefact --clean --if-exists --no-owner /tmp/r.dump
+docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
+docker compose -f docker-compose.prod.yml start api
+```
+
 ## Reconstruir el servidor desde cero
 
 1. VPS Ubuntu en Hetzner con Docker y el plugin `docker compose`; aplicarle
@@ -84,11 +121,15 @@ los servicios cuya configuración cambió.
    `cp deploy/Caddyfile deploy/docker-compose.prod.yml ~/ingefact/`.
 4. Restaurar `~/ingefact/.env` y `~/ingefact/apps/api/.env` desde la copia
    segura (plantillas: `deploy/prod.env.example`, `apps/api/.env.example`).
-5. Restaurar la base de datos desde el último respaldo, si lo hay.
+5. Configurar `rclone` con el remoto `b2` (clave de aplicación de Backblaze)
+   y restaurar la base desde el último respaldo (sección anterior).
 6. `docker compose -f docker-compose.prod.yml up -d`, luego
    `docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head`.
 7. Apuntar el DNS de Cloudflare a la IP nueva y actualizar el secret
    `PROD_SSH_HOST` del repo en GitHub.
+8. Volver a poner los cron del usuario `ingefact` (`crontab -e`): el respaldo
+   (ver `deploy/backup.sh`) y la reconciliación cada 15 min:
+   `*/15 * * * * cd /home/ingefact/ingefact && flock -n /tmp/reconciliar.lock docker compose -f docker-compose.prod.yml exec -T api python scripts/reconciliar_documentos_enviados.py --aplicar --notificar >> /home/ingefact/reconciliacion.log 2>&1`
 
 ## Cambiar el Caddyfile sin cortar el servicio
 
