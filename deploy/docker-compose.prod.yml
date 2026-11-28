@@ -1,0 +1,56 @@
+# Copia versionada de ~/ingefact/docker-compose.prod.yml (servidor de prod).
+# Sin secretos: los valores ${...} salen de ~/ingefact/.env (ver
+# deploy/prod.env.example) y el resto de la config del API de
+# ~/ingefact/apps/api/.env. En el servidor va en la raiz del repo, asi que
+# las rutas son relativas a ~/ingefact, no a deploy/.
+#
+# Como aplicarla y como reconstruir el servidor: deploy/README.md.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ingefact-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ingefact
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en ~/ingefact/.env}
+      POSTGRES_DB: ingefact
+    volumes:
+      - ingefact_postgres_data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ./apps/api
+    container_name: ingefact-api
+    restart: unless-stopped
+    # Si algo dispara la memoria (p. ej. un PDF enorme), el kernel mata y
+    # reinicia solo el API en vez de Postgres: el servidor no tiene swap.
+    mem_limit: 1500m
+    env_file:
+      - ./apps/api/.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?falta DATABASE_URL en ~/ingefact/.env}
+    # --forwarded-allow-ips: solo se cree X-Forwarded-For si viene de la red
+    # de Docker (Caddy). Ver "IP real del cliente" en deploy/README.md.
+    command: uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 2 --forwarded-allow-ips 172.18.0.0/16
+    depends_on:
+      - postgres
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: ingefact-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  ingefact_postgres_data:
+  caddy_data:
+  caddy_config:
