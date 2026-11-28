@@ -1,5 +1,6 @@
 // Mismo tope y formatos que valida el backend (core/logo_empresa.py).
 export const MAX_KB_LOGO = 300;
+export const MAX_PX_LOGO = 2000;
 export const TIPOS_LOGO = ["image/png", "image/jpeg"];
 
 export function validateLogoFile(file) {
