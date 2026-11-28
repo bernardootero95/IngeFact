@@ -8,6 +8,13 @@
 }
 
 api.ingefact.com {
+	# Corta en el borde lo que ningun endpoint acepta: lo mas grande es el
+	# reporte DIAN (5 MB en base64 dentro del JSON, ~6,7 MB). Sin esto el
+	# API leia el cuerpo completo en memoria antes de rechazarlo.
+	request_body {
+		max_size 10MB
+	}
+
 	reverse_proxy api:8000 {
 		header_up X-Forwarded-For {client_ip}
 	}

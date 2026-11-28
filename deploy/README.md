@@ -51,6 +51,10 @@ https://www.cloudflare.com/ips-v6.
 
 ## Cambiar el Caddyfile sin cortar el servicio
 
+Al mergear a main un cambio en `deploy/Caddyfile`, el workflow
+`deploy-api.yml` lo valida, guarda el anterior en `~/ingefact/Caddyfile.bak`,
+lo copia a `~/ingefact/Caddyfile` y recarga Caddy. A mano (solo si hace falta):
+
 ```bash
 cd ~/ingefact && cp Caddyfile Caddyfile.bak
 # editar Caddyfile (o copiar el de este repo)
