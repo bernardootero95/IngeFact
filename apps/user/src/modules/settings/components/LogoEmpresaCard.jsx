@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 import { actualizarDatosEmpresa, eliminarLogoEmpresa, subirLogoEmpresa } from "@ingefact/core-api";
 import { Button } from "@ingefact/ui";
 import { useLogoDocumentos } from "../../../hooks/useLogoDocumentos";
-import { MAX_KB_LOGO, TIPOS_LOGO, validateLogoFile } from "./logoEmpresa.validation";
+import { MAX_KB_LOGO, MAX_PX_LOGO, TIPOS_LOGO, validateLogoFile } from "./logoEmpresa.validation";
 
 const leerComoDataUrl = (file) =>
   new Promise((resolve, reject) => {
@@ -79,7 +79,7 @@ export default function LogoEmpresaCard({ empresa, onActualizada }) {
         Logo en tus documentos
       </h3>
       <p className="text-xs text-neutralCustom-500 mb-4">
-        PNG o JPG de máximo {MAX_KB_LOGO} KB. Se imprime en el encabezado de tus facturas, notas y demás documentos.
+        PNG o JPG de máximo {MAX_KB_LOGO} KB y {MAX_PX_LOGO} × {MAX_PX_LOGO} píxeles. Se imprime en el encabezado de tus facturas, notas y demás documentos.
       </p>
 
       {error && (
