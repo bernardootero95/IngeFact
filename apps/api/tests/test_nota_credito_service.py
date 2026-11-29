@@ -877,3 +877,61 @@ def test_anular_factura_con_paquete_agotado_falla_409_sin_dejar_borrador(db_sess
 
     assert exc_info.value.status_code == 409
     assert db_session.query(NotaCredito).filter_by(factura_id=factura.id).count() == 0
+
+
+# --- Auditoria run-2: lo disponible se revisa otra vez al enviar -------------
+
+
+def _escenario_factura_de_10(db_session):
+    empresa = _crear_empresa(db_session)
+    cliente = _crear_cliente(db_session, empresa.id)
+    producto = _crear_producto(db_session, empresa.id)
+    fake = _FakeAlegraClient()
+    factura = _crear_factura_aceptada(db_session, fake, empresa, cliente, producto, cantidad=10)
+    return empresa, factura, fake, NotaCreditoService(db_session, alegra_client=fake)
+
+
+def test_dos_borradores_que_juntos_superan_la_factura_no_se_envian_los_dos(db_session):
+    empresa, factura, fake, service = _escenario_factura_de_10(db_session)
+    linea_id = factura.lineas[0].id
+    nota_1 = service.crear_borrador(empresa.id, factura.id, _nota_payload(linea_id, cantidad=8))
+    nota_2 = service.crear_borrador(empresa.id, factura.id, _nota_payload(linea_id, cantidad=8))
+
+    fake.credit_note_response = {"creditNote": {"id": "cn-1", "cude": "cude-1", "legalStatus": "ACCEPTED"}}
+    service.enviar(empresa.id, nota_1.id)
+    fake.last_credit_note_payload = None
+    with pytest.raises(HTTPException) as exc:
+        service.enviar(empresa.id, nota_2.id)
+
+    assert exc.value.status_code == 409
+    assert fake.last_credit_note_payload is None  # no llego a Alegra
+    rechazada = service.obtener(empresa.id, nota_2.id)
+    assert rechazada.estado == "borrador" and rechazada.consecutivo is None
+    assert FacturaService(db_session).obtener(empresa.id, factura.id).estado == "aceptada"
+
+
+def test_una_nota_enviada_sin_respuesta_de_la_dian_tambien_consume_lo_disponible(db_session):
+    empresa, factura, fake, service = _escenario_factura_de_10(db_session)
+    linea_id = factura.lineas[0].id
+    nota_2 = service.crear_borrador(empresa.id, factura.id, _nota_payload(linea_id, cantidad=8))
+    nota_1 = service.crear_borrador(empresa.id, factura.id, _nota_payload(linea_id, cantidad=8))
+
+    fake.credit_note_response = {"creditNote": {"id": "cn-1", "cude": "cude-1"}}  # sin legalStatus
+    assert service.enviar(empresa.id, nota_1.id).estado == "enviada"
+
+    assert service.disponibilidad_lineas_por_factura(empresa.id, factura.id)[linea_id] == 2
+    with pytest.raises(HTTPException) as al_crear:
+        service.crear_borrador(empresa.id, factura.id, _nota_payload(linea_id, cantidad=3))
+    with pytest.raises(HTTPException) as al_enviar:
+        service.enviar(empresa.id, nota_2.id)
+    assert al_crear.value.status_code == 409 and al_enviar.value.status_code == 409
+
+
+def test_una_nota_enviada_por_el_total_no_anula_la_factura_hasta_que_la_acepten(db_session):
+    empresa, factura, fake, service = _escenario_factura_de_10(db_session)
+    nota = service.crear_borrador(empresa.id, factura.id, _nota_payload(factura.lineas[0].id, cantidad=10))
+
+    fake.credit_note_response = {"creditNote": {"id": "cn-1", "cude": "cude-1"}}
+    service.enviar(empresa.id, nota.id)
+
+    assert FacturaService(db_session).obtener(empresa.id, factura.id).estado == "aceptada"
