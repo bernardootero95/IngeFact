@@ -35,6 +35,11 @@ class CrearNotaCreditoRequest(BaseModel):
     def al_menos_una_linea(cls, v: list[LineaNotaCreditoRequest]) -> list[LineaNotaCreditoRequest]:
         if not v:
             raise ValueError("La nota credito debe tener al menos una linea.")
+        # Cada linea se valida contra lo disponible por separado: repetida
+        # (60 + 60 sobre 100) acreditaba de mas (auditoria run-2).
+        ids = [linea.factura_linea_id for linea in v]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Cada linea de la factura puede aparecer una sola vez en la nota credito.")
         return v
 
 
