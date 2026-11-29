@@ -444,17 +444,28 @@ class NotaCreditoService:
         nuevo dentro del lock de envio de la empresa (@envio_exclusivo), asi
         que nada se cuela entre esta revision y el envio."""
         disponibilidad = self.disponibilidad_lineas(factura)
+        # Se suma por linea de factura: una nota guardada antes de rechazar
+        # lineas repetidas podria traer la misma dos veces.
+        pedido: dict[uuid.UUID, float] = {}
+        descripcion: dict[uuid.UUID, str] = {}
         for linea in nota.lineas:
-            disponible = disponibilidad.get(linea.factura_linea_id, 0)
-            if float(linea.cantidad) > disponible + 1e-9:
+            pedido[linea.factura_linea_id] = pedido.get(linea.factura_linea_id, 0) + float(linea.cantidad)
+            descripcion[linea.factura_linea_id] = linea.descripcion
+        for factura_linea_id, cantidad in pedido.items():
+            disponible = disponibilidad.get(factura_linea_id, 0)
+            if cantidad > disponible + 1e-9:
                 raise HTTPException(
                     status.HTTP_409_CONFLICT,
-                    f"La cantidad a acreditar de '{linea.descripcion}' ({float(linea.cantidad):g}) supera lo "
+                    f"La cantidad a acreditar de '{descripcion[factura_linea_id]}' ({cantidad:g}) supera lo "
                     f"disponible ({disponible:g}): otra nota crédito de esta factura ya se envió. "
                     "Edita esta nota antes de enviarla.",
                 )
 
     def revisar_anulacion(self, factura: Factura) -> None:
+        # Lock de la factura: dos notas que se aceptan a la vez (webhooks o
+        # reconciliacion en paralelo) veian cada una solo la suya y ninguna
+        # anulaba la factura. Con el lock, la segunda espera y ve la primera.
+        self.db.execute(select(Factura.id).where(Factura.id == factura.id).with_for_update())
         # Solo las aceptadas: una nota 'enviada' todavia puede ser rechazada.
         disponibilidad = self.disponibilidad_lineas(factura, estados=("aceptada",))
         if all(cantidad <= 0 for cantidad in disponibilidad.values()):

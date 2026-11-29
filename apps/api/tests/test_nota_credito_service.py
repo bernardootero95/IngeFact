@@ -935,3 +935,96 @@ def test_una_nota_enviada_por_el_total_no_anula_la_factura_hasta_que_la_acepten(
     service.enviar(empresa.id, nota.id)
 
     assert FacturaService(db_session).obtener(empresa.id, factura.id).estado == "aceptada"
+
+
+def test_una_nota_no_puede_repetir_la_misma_linea_de_factura():
+    import uuid
+
+    from pydantic import ValidationError
+
+    linea = uuid.uuid4()
+    with pytest.raises(ValidationError, match="una sola vez"):
+        CrearNotaCreditoRequest(
+            motivo_codigo="1",
+            lineas=[
+                LineaNotaCreditoRequest(factura_linea_id=linea, cantidad=6),
+                LineaNotaCreditoRequest(factura_linea_id=linea, cantidad=6),
+            ],
+        )
+
+
+def test_enviar_suma_las_lineas_repetidas_de_una_nota_guardada_antes(db_session):
+    """Borradores guardados antes de rechazar lineas repetidas."""
+    from src.infrastructure.db.models import NotaCreditoLinea
+
+    empresa, factura, fake, service = _escenario_factura_de_10(db_session)
+    nota = service.crear_borrador(empresa.id, factura.id, _nota_payload(factura.lineas[0].id, cantidad=6))
+    original = nota.lineas[0]
+    db_session.add(
+        NotaCreditoLinea(
+            nota_credito_id=nota.id,
+            **{
+                c: getattr(original, c)
+                for c in (
+                    "factura_linea_id", "codigo", "descripcion", "unidad_medida", "cantidad", "precio_unitario",
+                    "tributo", "tarifa_impuesto", "subtotal_linea", "valor_impuesto_excluido", "impuesto_linea",
+                    "total_linea",
+                )
+            },
+        )
+    )
+    db_session.commit()
+    db_session.expire_all()
+
+    with pytest.raises(HTTPException) as exc:
+        service.enviar(empresa.id, nota.id)
+    assert exc.value.status_code == 409
+    assert fake.last_credit_note_payload is None
+
+
+def test_dos_notas_aceptadas_a_la_vez_anulan_la_factura(db_session):
+    import threading
+    import time
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from src.infrastructure.db.models import Factura, NotaCredito
+    from tests.conftest import TEST_DATABASE_URL
+
+    empresa, factura, fake, service = _escenario_factura_de_10(db_session)
+    linea_id = factura.lineas[0].id
+    fake.credit_note_response = {"creditNote": {"id": "cn", "cude": "cude"}}  # quedan 'enviada'
+    nota_a = service.enviar(empresa.id, service.crear_borrador(empresa.id, factura.id, _nota_payload(linea_id, 6)).id)
+    nota_b = service.enviar(empresa.id, service.crear_borrador(empresa.id, factura.id, _nota_payload(linea_id, 4)).id)
+
+    motor = create_engine(TEST_DATABASE_URL)
+    Sesiones = sessionmaker(bind=motor)
+
+    def aceptar(nota_id, pausa_antes, pausa_despues):
+        time.sleep(pausa_antes)
+        sesion = Sesiones()
+        try:
+            nota = sesion.get(NotaCredito, nota_id)
+            nota.estado = "aceptada"
+            sesion.flush()
+            NotaCreditoService(sesion).revisar_anulacion(nota.factura)
+            time.sleep(pausa_despues)  # la otra aceptacion llega mientras esta sigue abierta
+            sesion.commit()
+        finally:
+            sesion.close()
+
+    try:
+        hilos = [
+            threading.Thread(target=aceptar, args=(nota_a.id, 0, 0.5)),
+            threading.Thread(target=aceptar, args=(nota_b.id, 0.1, 0)),
+        ]
+        for hilo in hilos:
+            hilo.start()
+        for hilo in hilos:
+            hilo.join(10)
+    finally:
+        motor.dispose()
+
+    db_session.expire_all()
+    assert db_session.get(Factura, factura.id).estado == "anulada"
