@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from src.core.config import get_settings
@@ -25,6 +25,9 @@ from src.infrastructure.db.models import PasswordResetToken, RefreshToken, Usuar
 logger = logging.getLogger(__name__)
 
 INVALID_CREDENTIALS = "Correo o contrasena incorrectos."
+# Un token rotado hace menos de esto y vuelto a presentar es el mismo
+# navegador canjeando en paralelo, no un robo (ver _detectar_reuso).
+GRACIA_CANJE_PARALELO_SEGUNDOS = 30
 
 
 class AuthService:
@@ -117,6 +120,15 @@ class AuthService:
         # El token ya fue usado/rotado -- si alguien lo reutiliza es senal de
         # que fue robado (el legitimo ya recibio uno nuevo). Se revocan todas
         # las sesiones activas del usuario en vez de solo rechazar este intento.
+        #
+        # Excepto si se roto hace segundos: eso es el mismo navegador (dos
+        # pestanas, o varias requests que vencieron a la vez) canjeando el
+        # token en paralelo, no un robo. Se rechaza sin cerrar las sesiones;
+        # quien roba un token no gana nada con esto (igual recibe 401).
+        revocado_en = self.db.scalar(select(RefreshToken.revoked_at).where(RefreshToken.id == record.id))
+        if revocado_en is not None and _now_ts() - revocado_en.timestamp() < GRACIA_CANJE_PARALELO_SEGUNDOS:
+            self.db.commit()
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token invalido o expirado.")
         self._revoke_all_refresh_tokens(user_id=record.user_id, user_type=record.user_type)
         self.db.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token invalido o expirado.")

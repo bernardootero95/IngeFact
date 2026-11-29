@@ -118,6 +118,7 @@ def test_refresh_token_reuse_revokes_all_sessions(db_session, admin_user):
 
     # Uso normal de la sesion A: rota su refresh token.
     service.refresh(session_a.refresh_token)
+    _envejecer_rotacion(db_session, session_a.refresh_token)
 
     # Alguien reutiliza el refresh token viejo de la sesion A (robado) --
     # ademas de rechazarlo, debe matar tambien la sesion B, que segia activa.
@@ -126,6 +127,35 @@ def test_refresh_token_reuse_revokes_all_sessions(db_session, admin_user):
 
     with pytest.raises(HTTPException):
         service.refresh(session_b.refresh_token)
+
+
+def _envejecer_rotacion(db_session, refresh_token):
+    """Simula que la rotacion fue hace rato (fuera de la ventana de gracia)."""
+    from datetime import timedelta
+
+    from src.application.auth_service import GRACIA_CANJE_PARALELO_SEGUNDOS
+    from src.core.security import hash_opaque_token
+    from src.infrastructure.db.models import RefreshToken
+
+    record = db_session.query(RefreshToken).filter(RefreshToken.token_hash == hash_opaque_token(refresh_token)).one()
+    record.revoked_at = record.revoked_at - timedelta(seconds=GRACIA_CANJE_PARALELO_SEGUNDOS + 1)
+    db_session.commit()
+
+
+def test_refresh_reusado_segundos_despues_no_cierra_las_otras_sesiones(db_session, admin_user):
+    """Dos pestanas (o varias requests) canjeando el mismo token a la vez:
+    la que pierde recibe 401, pero no se cierran las demas sesiones."""
+    service = AuthService(db_session)
+    session_a = service.login_admin("staff@ingefact.test", "Sandbox123!")
+    session_b = service.login_admin("staff@ingefact.test", "Sandbox123!")
+
+    nueva_a = service.refresh(session_a.refresh_token)
+    with pytest.raises(HTTPException) as exc:
+        service.refresh(session_a.refresh_token)
+
+    assert exc.value.status_code == 401
+    assert service.refresh(nueva_a.refresh_token).refresh_token
+    assert service.refresh(session_b.refresh_token).refresh_token
 
 
 def test_forgot_password_unknown_email_does_not_raise(db_session):
