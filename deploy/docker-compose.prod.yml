@@ -45,6 +45,8 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
+      # Frontends estaticos (los publica .github/workflows/deploy-front.yml).
+      - ./www:/srv/www:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
