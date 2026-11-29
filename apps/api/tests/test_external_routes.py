@@ -296,6 +296,34 @@ def test_enviar_factura_con_cupo_agotado_falla_409(api_client, db_session):
         json={"forma_pago": "1", "metodo_pago": "10"},
     )
     assert bloqueada.status_code == 409
+    # Un 409 de negocio no lleva la marca de "reintenta".
+    assert "x-ingefact-error" not in bloqueada.headers
+
+
+def test_enviar_con_otro_envio_en_curso_indica_que_se_puede_reintentar(api_client, db_session):
+    from tests.test_seguridad_run2 import _LockTomado
+
+    empresa = _crear_empresa(db_session)
+    key = _crear_api_key(db_session, empresa)
+    cliente = _crear_cliente(db_session, empresa.id)
+    _crear_resolucion(db_session, empresa.id)
+    _crear_suscripcion(db_session, empresa.id)
+    creada = api_client.post(
+        "/api/v1/external/v1/facturas",
+        headers=_headers(key),
+        json={"cliente_id": str(cliente.id), "fecha": str(date.today()), "lineas": [_item_embebido()]},
+    ).json()
+
+    with _LockTomado(empresa.id):
+        ocupado = api_client.post(
+            f"/api/v1/external/v1/facturas/{creada['id']}/enviar",
+            headers=_headers(key),
+            json={"forma_pago": "1", "metodo_pago": "10"},
+        )
+
+    assert ocupado.status_code == 409
+    assert ocupado.headers["retry-after"] == "2"
+    assert ocupado.headers["x-ingefact-error"] == "envio_en_curso"
 
 
 def _crear_y_enviar_factura(api_client, key: str, cliente_id) -> dict:

@@ -29,6 +29,15 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 MENSAJE_OCUPADO = "Hay otro envío de documentos en curso para tu empresa. Intenta de nuevo en unos segundos."
 MENSAJE_SATURADO = "Hay muchos envíos de documentos en curso. Intenta de nuevo en unos segundos."
 
+# Un 409 por envio en curso es pasajero, a diferencia de los 409 de negocio
+# ("ya enviada", "supera lo disponible"): Retry-After y esta cabecera dejan
+# que un integrador de la API externa sepa que debe reintentar.
+CABECERA_CODIGO = "X-Ingefact-Error"
+CODIGO_OCUPADO = "envio_en_curso"
+CODIGO_SATURADO = "envios_saturados"
+REINTENTAR_OCUPADO_SEGUNDOS = 2
+REINTENTAR_SATURADO_SEGUNDOS = 5
+
 # Envios de empresas distintas que pueden correr a la vez en un proceso.
 MAX_LOCKS_SIMULTANEOS = 10
 ESPERA_CONEXION_SEGUNDOS = 3
@@ -78,12 +87,20 @@ def envio_exclusivo(metodo):
         try:
             conexion = _motor_de_locks(self.db.get_bind()).connect()
         except PoolTimeoutError as exc:
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MENSAJE_SATURADO) from exc
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                MENSAJE_SATURADO,
+                headers={"Retry-After": str(REINTENTAR_SATURADO_SEGUNDOS), CABECERA_CODIGO: CODIGO_SATURADO},
+            ) from exc
         try:
             obtenido = conexion.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": clave}).scalar()
             conexion.commit()
             if not obtenido:
-                raise HTTPException(status.HTTP_409_CONFLICT, MENSAJE_OCUPADO)
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    MENSAJE_OCUPADO,
+                    headers={"Retry-After": str(REINTENTAR_OCUPADO_SEGUNDOS), CABECERA_CODIGO: CODIGO_OCUPADO},
+                )
 
             # Lo leido antes de tomar el lock puede estar viejo (otro envio
             # acaba de terminar): se relee todo desde la BD.

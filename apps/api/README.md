@@ -64,6 +64,12 @@ esta misma suite contra un Postgres de servicio.
   sobre `self._request()`. `AlegraApiError` → HTTP 400 (rechazo real, no
   infraestructura), `AlegraTransientError` → HTTP 502 (reintentable). Errores se
   mapean a mensajes claros vía `core/alegra_errors.py`.
+- **Envíos concurrentes** (`application/envio_exclusivo.py`): enviar, editar o
+  borrar documentos de una misma empresa va de a uno. Si ya hay uno en curso
+  se responde al instante `409` con `Retry-After: 2` y
+  `X-Ingefact-Error: envio_en_curso` (si el servidor está saturado, `503` con
+  `Retry-After: 5` y `envios_saturados`). Un integrador de la API externa debe
+  reintentar solo cuando venga esa cabecera; los demás `409` son de negocio.
 - **Documentación de hallazgos contra Alegra**: `docs/alegra-investigacion.md` —
   extenderlo con cada investigación nueva contra el sandbox real, nunca
   reescribirlo. Antes de diseñar el payload de un documento DIAN nuevo, correr
