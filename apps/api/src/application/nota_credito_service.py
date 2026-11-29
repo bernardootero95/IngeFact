@@ -45,6 +45,10 @@ def aplicar_estado_legal_nota_credito(nota: NotaCredito, credit_note: dict) -> b
     return aplicar_estado_legal(nota, credit_note, campo_codigo="cude", mensaje_rechazo="La DIAN rechazo la nota.")
 
 
+# Estados de nota que ya consumen lo acreditable de la factura.
+ESTADOS_QUE_CONSUMEN = ("aceptada", "enviada")
+
+
 class NotaCreditoService:
     """CRUD de Notas Credito + envio a Alegra. Scoping por empresa_id
     siempre sale del JWT (tenant.empresa_id), nunca de un campo que mande
@@ -171,15 +175,23 @@ class NotaCreditoService:
         factura = self._obtener_factura_aceptada(empresa_id, factura_id)
         return self.disponibilidad_lineas(factura)
 
-    def disponibilidad_lineas(self, factura: Factura) -> dict[uuid.UUID, float]:
-        """Cuanto de cada linea de la factura aun no se ha acreditado --
-        solo cuentan las notas en estado 'aceptada' (varias notas parciales
-        pueden coexistir sobre la misma factura)."""
+    def disponibilidad_lineas(
+        self, factura: Factura, estados: tuple[str, ...] = ESTADOS_QUE_CONSUMEN
+    ) -> dict[uuid.UUID, float]:
+        """Cuanto de cada linea de la factura aun no se ha acreditado (varias
+        notas parciales pueden coexistir sobre la misma factura). Por defecto
+        cuentan las aceptadas y las 'enviada' (la DIAN aun no responde, pero
+        ya se emitieron): si no, dos notas en vuelo pasaban la validacion
+        cada una por su lado."""
         acreditado = dict(
             self.db.execute(
                 select(NotaCreditoLinea.factura_linea_id, func.sum(NotaCreditoLinea.cantidad))
                 .join(NotaCredito, NotaCreditoLinea.nota_credito_id == NotaCredito.id)
-                .where(NotaCredito.factura_id == factura.id, NotaCredito.estado == "aceptada")
+                .where(
+                    NotaCredito.factura_id == factura.id,
+                    NotaCredito.estado.in_(estados),
+                    NotaCredito.eliminado.is_(None),
+                )
                 .group_by(NotaCreditoLinea.factura_linea_id)
             ).all()
         )
@@ -362,6 +374,7 @@ class NotaCreditoService:
             raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavía no está habilitada para emitir documentos electrónicos. Escríbenos para activarla.")
         HabilitacionDianService(self.db, self._alegra_client).verificar_habilitada(empresa_id, "facturacion")
         verificar_cupo_disponible(self.db, empresa_id)
+        self._verificar_disponible_al_enviar(factura, nota)
 
         # Reenvio de una nota rechazada: reutiliza el numero ya asignado (ver
         # actualizar_borrador) en vez de pedir uno nuevo.
@@ -424,8 +437,26 @@ class NotaCreditoService:
         )
         return self.enviar(empresa_id, nota.id)
 
-    def revisar_anulacion(self, factura: Factura) -> None:
+    def _verificar_disponible_al_enviar(self, factura: Factura, nota: NotaCredito) -> None:
+        """Lo disponible se valido al crear el borrador, pero otra nota pudo
+        aceptarse o enviarse despues: dos borradores de 80 sobre una factura
+        de 100 acreditaban 160 (auditoria de seguridad run-2). Se revisa de
+        nuevo dentro del lock de envio de la empresa (@envio_exclusivo), asi
+        que nada se cuela entre esta revision y el envio."""
         disponibilidad = self.disponibilidad_lineas(factura)
+        for linea in nota.lineas:
+            disponible = disponibilidad.get(linea.factura_linea_id, 0)
+            if float(linea.cantidad) > disponible + 1e-9:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    f"La cantidad a acreditar de '{linea.descripcion}' ({float(linea.cantidad):g}) supera lo "
+                    f"disponible ({disponible:g}): otra nota crédito de esta factura ya se envió. "
+                    "Edita esta nota antes de enviarla.",
+                )
+
+    def revisar_anulacion(self, factura: Factura) -> None:
+        # Solo las aceptadas: una nota 'enviada' todavia puede ser rechazada.
+        disponibilidad = self.disponibilidad_lineas(factura, estados=("aceptada",))
         if all(cantidad <= 0 for cantidad in disponibilidad.values()):
             factura.estado = "anulada"
 
