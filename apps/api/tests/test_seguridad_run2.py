@@ -75,6 +75,8 @@ def test_envio_con_otro_envio_en_curso_responde_409_sin_esperar(db_session):
         assert time.monotonic() - inicio < 2
 
     assert exc.value.status_code == 409
+    # Distinguible de los 409 de negocio, para que un integrador reintente.
+    assert exc.value.headers == {"Retry-After": "2", "X-Ingefact-Error": "envio_en_curso"}
 
 
 def test_muchos_envios_en_espera_no_agotan_el_pool_de_los_requests(db_session):
