@@ -70,6 +70,61 @@ describe("apiRequest", () => {
     await expect(apiRequest("/api/v1/empresas")).rejects.toThrow("Sesion expirada.");
     expect(onSessionExpired).toHaveBeenCalled();
   });
+
+  it("varias requests con 401 a la vez comparten un solo canje del refresh token", async () => {
+    let tokenVigente = "viejo";
+    fetchMock.mockImplementation(async (url, options) => {
+      if (url.endsWith("/auth/refresh")) {
+        await new Promise((r) => setTimeout(r, 10));
+        return jsonResponse(200, { access_token: "nuevo-access", refresh_token: "nuevo-refresh" });
+      }
+      return options.headers.Authorization === `Bearer ${tokenVigente}` ? jsonResponse(200, { ok: true }) : jsonResponse(401);
+    });
+    configureApiClient({
+      apiUrl: "http://api.test",
+      getAccessToken: () => "vencido",
+      getRefreshToken: () => "refresh-token",
+      onTokensRefreshed: () => {
+        tokenVigente = "vencido";
+      },
+      onSessionExpired,
+    });
+
+    const resultados = await Promise.all([1, 2, 3, 4, 5].map(() => apiRequest("/api/v1/empresas")));
+
+    expect(resultados).toEqual(Array(5).fill({ ok: true }));
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/auth/refresh"))).toHaveLength(1);
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it("si otra pestana ya roto el refresh token, reintenta con el nuevo en vez de cerrar la sesion", async () => {
+    let guardado = "token-a";
+    fetchMock.mockImplementation(async (url, options) => {
+      if (url.endsWith("/auth/refresh")) {
+        const { refresh_token } = JSON.parse(options.body);
+        if (refresh_token === "token-a") {
+          guardado = "token-b"; // la otra pestana gano el canje
+          return jsonResponse(401);
+        }
+        return jsonResponse(200, { access_token: "nuevo-access", refresh_token: "token-c" });
+      }
+      return options.headers.Authorization === "Bearer nuevo-access" ? jsonResponse(200, { ok: true }) : jsonResponse(401);
+    });
+    let access = "vencido";
+    configureApiClient({
+      apiUrl: "http://api.test",
+      getAccessToken: () => access,
+      getRefreshToken: () => guardado,
+      onTokensRefreshed: (tokens) => {
+        access = tokens.access_token;
+        guardado = tokens.refresh_token;
+      },
+      onSessionExpired,
+    });
+
+    await expect(apiRequest("/api/v1/empresas")).resolves.toEqual({ ok: true });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
 });
 
 describe("publicRequest", () => {

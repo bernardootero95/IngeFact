@@ -43,10 +43,7 @@ async function doFetch(path, options) {
   return fetch(`${baseUrl}${path}`, { ...options, headers });
 }
 
-async function tryRefresh() {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
-
+async function canjear(refreshToken) {
   const response = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -57,6 +54,30 @@ async function tryRefresh() {
   const tokens = await response.json();
   onTokensRefreshed(tokens);
   return true;
+}
+
+async function refrescar() {
+  const enviado = getRefreshToken();
+  if (!enviado) return false;
+  if (await canjear(enviado)) return true;
+
+  // Otra pestana pudo rotar el token justo antes (comparten localStorage):
+  // si el guardado ya no es el que mandamos, se intenta una vez con el nuevo.
+  const actual = getRefreshToken();
+  return Boolean(actual && actual !== enviado && (await canjear(actual)));
+}
+
+// El refresh token es de un solo uso: si varias requests reciben 401 a la vez
+// (p. ej. un Promise.all al vencer el access token), todas esperan el MISMO
+// canje. Si cada una canjeara por su cuenta, el backend tomaria la segunda
+// como reuso de un token robado y cerraria todas las sesiones.
+let refrescoEnCurso = null;
+
+function tryRefresh() {
+  refrescoEnCurso ??= refrescar().finally(() => {
+    refrescoEnCurso = null;
+  });
+  return refrescoEnCurso;
 }
 
 /**
