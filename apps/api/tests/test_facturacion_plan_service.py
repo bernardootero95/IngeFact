@@ -12,7 +12,6 @@ from src.domain.facturacion_plan import (
     ESTADO_ERROR,
     ESTADO_SIN_FACTURA,
     VentaPaqueteResponse,
-    descripcion_paquete,
 )
 from src.infrastructure.db.models import Cliente, Empresa, Factura, Producto, ResolucionDian, Suscripcion
 from tests.conftest import HabilitadaEnDianMixin
@@ -127,7 +126,7 @@ def test_facturar_emite_factura_de_contado_a_la_empresa_compradora(db_session):
     assert cliente.correo_electronico == comprador.correo_electronico
     producto = db_session.query(Producto).filter_by(empresa_id=facturadora.id, codigo=CODIGO_PRODUCTO_PAQUETE).one()
     assert float(producto.tarifa_impuesto) == 0
-    assert factura.lineas[0].descripcion == descripcion_paquete(1200, date(2026, 11, 1), date(2027, 10, 31))
+    assert factura.lineas[0].descripcion == "Servicio de software en la nube INGEFACT - 1.200 Documentos"
     assert VentaPaqueteResponse.from_model(venta, factura).factura.estado == ESTADO_EMITIDA
 
 
