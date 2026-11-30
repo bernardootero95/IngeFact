@@ -33,6 +33,11 @@ class Empresa(Base):
     logo_mime: Mapped[str | None] = mapped_column(String(20))
     mostrar_logo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     estado: Mapped[str] = mapped_column(String(20), nullable=False, default="activo")
+    # Pasos del checklist de primeros pasos que la empresa decidio omitir (ver
+    # domain/tenant_dashboard.PASOS_OMITIBLES), p. ej. si solo usa aceptacion.
+    pasos_omitidos: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
 
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado: Mapped[datetime] = mapped_column(

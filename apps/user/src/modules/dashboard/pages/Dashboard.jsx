@@ -11,13 +11,13 @@ import { ESTADO_PLAN, alertasPorVencer, estadoPlanDe } from "../../plan/planEsta
 import KpiCard from "../components/KpiCard";
 import ConsumoPlanCard from "../components/ConsumoPlanCard";
 import AccesosRapidos from "../components/AccesosRapidos";
-import ChecklistConfiguracion from "../components/ChecklistConfiguracion";
+import PrimerosPasos from "../components/PrimerosPasos";
 import AlertasPanel from "../components/AlertasPanel";
 import UltimosDocumentos from "../components/UltimosDocumentos";
 import { useDashboardActividad } from "../hooks/useDashboardActividad";
+import { usePasosOmitidos } from "../hooks/usePasosOmitidos";
 import { alertasDashboard } from "../dashboardActividad";
 import {
-  configuracionCompleta,
   formatoCOP,
   nombreMesAnterior,
   pasosConfiguracion,
@@ -45,6 +45,12 @@ export default function Dashboard() {
   useEffect(() => {
     fetchKpis();
   }, [fetchKpis]);
+
+  const alCambiarOmitidos = useCallback(
+    (pasos_omitidos) => setKpis((actual) => (actual ? { ...actual, pasos_omitidos } : actual)),
+    [],
+  );
+  const pasosOmitidos = usePasosOmitidos(alCambiarOmitidos);
 
   // La empresa del contexto se carga una sola vez por sesión; sin esto
   // "Documentos disponibles" no reflejaba lo emitido después (facturas,
@@ -102,7 +108,16 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {kpis && !configuracionCompleta(pasos) && <ChecklistConfiguracion pasos={pasos} />}
+              {kpis && (
+                <PrimerosPasos
+                  pasos={pasos}
+                  guardando={pasosOmitidos.guardando}
+                  error={pasosOmitidos.error}
+                  onOmitir={pasosOmitidos.omitir}
+                  onOmitirVarios={pasosOmitidos.omitirVarios}
+                  onRestaurar={pasosOmitidos.restaurar}
+                />
+              )}
 
               {actividad && <AlertasPanel alertas={alertasDashboard(actividad.alertas)} />}
 

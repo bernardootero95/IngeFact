@@ -3,7 +3,10 @@ import {
   configuracionCompleta,
   consumoPlan,
   nombreMesAnterior,
+  pasoResuelto,
   pasosConfiguracion,
+  pasosOmitiblesPendientes,
+  pasosOmitidos,
   textoDiasPlan,
   textoVariacion,
   variacion,
@@ -112,5 +115,51 @@ describe("pasosConfiguracion", () => {
 
   it("sin datos todo queda pendiente", () => {
     expect(configuracionCompleta(pasosConfiguracion(null, null))).toBe(false);
+  });
+});
+
+describe("pasos omitidos", () => {
+  const kpisVacios = { resolucion_configurada: false, clientes_registrados: 0, productos_registrados: 0, tiene_facturas: false };
+
+  it("la habilitacion no se puede omitir y los pasos de facturacion si", () => {
+    const pasos = pasosConfiguracion(null, kpisVacios);
+    expect(pasos.find((p) => p.id === "alegra").omitible).toBe(false);
+    expect(pasos.filter((p) => p.omitible).map((p) => p.id)).toEqual(["resolucion", "cliente", "producto", "factura"]);
+  });
+
+  it("solo aceptacion: habilitada y el resto omitido queda completa", () => {
+    const pasos = pasosConfiguracion(
+      { id_alegra: "abc" },
+      { ...kpisVacios, pasos_omitidos: ["resolucion", "cliente", "producto", "factura"] },
+    );
+    expect(configuracionCompleta(pasos)).toBe(true);
+    expect(pasosOmitidos(pasos)).toHaveLength(4);
+  });
+
+  it("sin habilitacion no queda completa aunque se omita todo lo demas", () => {
+    const pasos = pasosConfiguracion(null, { ...kpisVacios, pasos_omitidos: ["resolucion", "cliente", "producto", "factura"] });
+    expect(configuracionCompleta(pasos)).toBe(false);
+    expect(pasosOmitiblesPendientes(pasos)).toEqual([]);
+  });
+
+  it("un paso omitido no bloquea los siguientes", () => {
+    const pasos = pasosConfiguracion(
+      { id_alegra: "abc" },
+      { ...kpisVacios, clientes_registrados: 1, pasos_omitidos: ["resolucion"] },
+    );
+    expect(pasos.map(pasoResuelto)).toEqual([true, true, true, false, false]);
+    expect(pasosOmitiblesPendientes(pasos).map((p) => p.id)).toEqual(["producto", "factura"]);
+  });
+
+  it("un paso hecho cuenta como hecho aunque se hubiera omitido", () => {
+    const pasos = pasosConfiguracion({ id_alegra: "abc" }, { ...kpisVacios, clientes_registrados: 1, pasos_omitidos: ["cliente"] });
+    const cliente = pasos.find((p) => p.id === "cliente");
+    expect(cliente.hecho).toBe(true);
+    expect(cliente.omitido).toBe(false);
+  });
+
+  it("ignora 'alegra' si llegara como omitido", () => {
+    const pasos = pasosConfiguracion(null, { ...kpisVacios, pasos_omitidos: ["alegra"] });
+    expect(pasos[0].omitido).toBe(false);
   });
 });

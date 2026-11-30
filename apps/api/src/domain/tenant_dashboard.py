@@ -6,6 +6,11 @@ from pydantic import BaseModel
 # terminar rechazada y una "anulada" ya no vale.
 ESTADO_FACTURA_EMITIDA = "aceptada"
 
+# Pasos del checklist que se pueden omitir: los que solo sirven para emitir
+# facturas. La habilitacion ("alegra") no esta: sin ella tampoco se pueden
+# registrar eventos de aceptacion (FacturaRecibidaService.empresa_habilitada).
+PASOS_OMITIBLES = ("resolucion", "cliente", "producto", "factura")
+
 
 class FacturacionMes(BaseModel):
     cantidad: int
@@ -22,6 +27,12 @@ class TenantDashboardResponse(BaseModel):
     productos_registrados: int
     # True si la empresa ya tiene al menos una factura aceptada, de cualquier mes.
     tiene_facturas: bool
+    # Pasos del checklist que la empresa omitio, en el orden de PASOS_OMITIBLES.
+    pasos_omitidos: list[str]
+
+
+class PasosOmitidosResponse(BaseModel):
+    pasos_omitidos: list[str]
 
 
 def rango_mes(dia: date) -> tuple[date, date]:

@@ -26,7 +26,12 @@ export {
   validarResolucionDian,
   cargarResolucionDesdeAlegra,
 } from "./services/resolucionDian.js";
-export { getTenantDashboardKpis, getTenantDashboardActividad } from "./services/tenantDashboard.js";
+export {
+  getTenantDashboardKpis,
+  getTenantDashboardActividad,
+  omitirPasoConfiguracion,
+  restaurarPasoConfiguracion,
+} from "./services/tenantDashboard.js";
 export {
   listEmpresas,
   getEmpresa,
