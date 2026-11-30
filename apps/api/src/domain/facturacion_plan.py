@@ -5,6 +5,7 @@ from pydantic import BaseModel
 # Producto con el que la empresa facturadora vende los paquetes (se crea o
 # actualiza solo en su catalogo, ver FacturacionPlanService).
 CODIGO_PRODUCTO_PAQUETE = "PAQ-INGEFACT"
+NOMBRE_PRODUCTO_PAQUETE = "Servicio de software en la nube INGEFACT"
 UNIDAD_MEDIDA_UNIDAD = "94"
 FORMA_PAGO_CONTADO = "1"
 METODO_PAGO_TRANSFERENCIA = "47"  # Transferencia Debito Bancaria
@@ -16,12 +17,11 @@ ESTADO_ANULADA = "anulada"
 ESTADO_SIN_FACTURA = "sin_factura"
 
 
-def descripcion_paquete(max_documentos: int, fecha_inicio: date, fecha_fin: date) -> str:
+def descripcion_paquete(max_documentos: int) -> str:
+    """Concepto de la linea en la factura del paquete, p. ej.
+    "Servicio de software en la nube INGEFACT - 1.200 Documentos"."""
     cantidad = f"{max_documentos:,}".replace(",", ".")
-    return (
-        f"Paquete de {cantidad} documentos electrónicos IngeFact. "
-        f"Vigencia: {fecha_inicio:%d/%m/%Y} a {fecha_fin:%d/%m/%Y}."
-    )
+    return f"{NOMBRE_PRODUCTO_PAQUETE} - {cantidad} Documentos"
 
 
 def estado_factura_venta(factura_estado: str | None, factura_error: str | None) -> str:
