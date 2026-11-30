@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from src.core.alegra_client import AlegraClient
+from src.domain.empresa import CORREO_SIN_ASIGNAR
 from src.infrastructure.db.models import Empresa
 
 logger = logging.getLogger(__name__)
@@ -94,7 +95,7 @@ class SincronizarEmpresasAlegraService:
             "numero_identificacion": c.get("identification"),
             "digito_verificacion": c.get("dv"),
             "tipo_identificacion": c.get("identificationType") or "31",
-            "correo_electronico": c.get("email") or "sin_correo@empresa.com",
+            "correo_electronico": c.get("email") or CORREO_SIN_ASIGNAR,
             "telefono": c.get("phone"),
             "direccion": address.get("address"),
             "departamento": address.get("department"),

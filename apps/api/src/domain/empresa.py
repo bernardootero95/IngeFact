@@ -19,6 +19,20 @@ def _regimen_fiscal_valido(v: str | None) -> str | None:
     return v
 
 
+# Correo que el sync con Alegra le pone a las empresas que alla no tienen uno.
+# No es de nadie: no sirve como login ni para mandar credenciales.
+CORREO_SIN_ASIGNAR = "sin_correo@empresa.com"
+
+
+def _nombre_usuario_valido(v: str) -> str:
+    v = v.strip()
+    if not v:
+        raise ValueError("El nombre del usuario administrador es obligatorio.")
+    if len(v) > 200:
+        raise ValueError("El nombre del usuario no puede superar 200 caracteres.")
+    return v
+
+
 class CrearEmpresaRequest(BaseModel):
     razon_social: str
     nombre_comercial: str | None = None
@@ -59,10 +73,7 @@ class CrearEmpresaRequest(BaseModel):
     @field_validator("nombre_usuario")
     @classmethod
     def nombre_usuario_no_vacio(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise ValueError("El nombre del usuario administrador es obligatorio.")
-        return v
+        return _nombre_usuario_valido(v)
 
     @field_validator("numero_identificacion")
     @classmethod
@@ -129,9 +140,14 @@ class EmpresaDetailResponse(BaseModel):
     estado: str
     creado: datetime
     suscripcion: SuscripcionResponse | None = None
+    # Nombre del usuario de acceso; None = la empresa no tiene (vino del sync
+    # con Alegra) y todavia no puede iniciar sesion.
+    usuario_nombre: str | None = None
 
     @staticmethod
-    def from_empresa(empresa, documentos_usados: int | None = None) -> "EmpresaDetailResponse":
+    def from_empresa(
+        empresa, documentos_usados: int | None = None, usuario_nombre: str | None = None
+    ) -> "EmpresaDetailResponse":
         """`documentos_usados` es el conteo real ya calculado por el llamador
         (SuscripcionService.contar_documentos_usados, capa application -- este
         modulo de dominio no debe depender de ella) -- si no se pasa, cae al
@@ -173,6 +189,7 @@ class EmpresaDetailResponse(BaseModel):
             estado=empresa.estado,
             creado=empresa.creado,
             suscripcion=suscripcion_response,
+            usuario_nombre=usuario_nombre,
         )
 
 
@@ -191,6 +208,15 @@ class ActualizarEmpresaRequest(BaseModel):
     correo_electronico: EmailStr | None = None
     notificacion_correo: bool = True
     estado: str = "activo"
+    # None = no tocar. Si la empresa ya tiene usuario, lo renombra; si no lo
+    # tiene (llego del sync con Alegra), se le crea con este nombre y se le
+    # manda la invitacion con clave temporal.
+    nombre_usuario: str | None = None
+
+    @field_validator("nombre_usuario")
+    @classmethod
+    def nombre_usuario_valido(cls, v: str | None) -> str | None:
+        return _nombre_usuario_valido(v) if v is not None else None
 
     @field_validator("regimen_fiscal")
     @classmethod

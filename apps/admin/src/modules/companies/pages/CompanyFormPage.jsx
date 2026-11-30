@@ -18,6 +18,10 @@ import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
 import { calcularPrecio } from "../../pricing/pricingCalculator";
 
+// Correo que el sync con Alegra pone a las empresas sin correo allá: no es de
+// nadie, así que no sirve como usuario de acceso.
+const CORREO_SIN_ASIGNAR = "sin_correo@empresa.com";
+
 const emptyForm = {
   razonSocial: "",
   nombreComercial: "",
@@ -69,6 +73,10 @@ export default function CompanyFormPage() {
   // Correo con el que cargó la empresa: para avisar, al editarlo, que
   // también cambia el acceso del usuario.
   const [correoOriginal, setCorreoOriginal] = useState("");
+  // Las empresas traídas del sync con Alegra llegan sin usuario de acceso:
+  // al guardar se les crea y se les envía la clave temporal.
+  const [tieneUsuario, setTieneUsuario] = useState(true);
+  const creaUsuario = !isEditing || !tieneUsuario;
 
   const [catalogs, setCatalogs] = useState({
     departments: [],
@@ -129,8 +137,10 @@ export default function CompanyFormPage() {
           maxDocumentos: empresa.suscripcion?.max_documentos || "",
           fechaInicio: empresa.suscripcion?.fecha_inicio || "",
           fechaFin: empresa.suscripcion?.fecha_fin || "",
+          nombreUsuario: empresa.usuario_nombre || "",
         });
         setCorreoOriginal(empresa.correo_electronico || "");
+        setTieneUsuario(Boolean(empresa.usuario_nombre));
       }
     } catch (error) {
       setLoadError(error.message);
@@ -217,9 +227,11 @@ export default function CompanyFormPage() {
       case "correoElectronico":
         if (!value.trim()) errorMsg = "El correo es obligatorio.";
         else if (!isValidEmail(value)) errorMsg = "Correo inválido.";
+        else if (creaUsuario && value.trim().toLowerCase() === CORREO_SIN_ASIGNAR)
+          errorMsg = "Registra el correo real de la empresa: a él llegará la clave de acceso.";
         break;
       case "nombreUsuario":
-        if (!isEditing && !value.trim()) errorMsg = "El nombre del usuario es obligatorio.";
+        if (!value.trim()) errorMsg = "El nombre del usuario es obligatorio.";
         break;
       case "departamento":
         if (!value) errorMsg = "Seleccione un departamento.";
@@ -325,6 +337,7 @@ export default function CompanyFormPage() {
           correo_electronico: form.correoElectronico.trim(),
           notificacion_correo: form.notificacionCorreo,
           estado: form.estadoEmpresa,
+          nombre_usuario: form.nombreUsuario.trim(),
         });
         empresaId = id;
       } else {
@@ -348,9 +361,12 @@ export default function CompanyFormPage() {
       }
 
       const plan = await cambiarPlanEmpresa(empresaId, planPayload);
-      const base = isEditing
-        ? "Cambios guardados."
-        : `Empresa creada. Se enviaron las credenciales de acceso a ${form.correoElectronico}.`;
+      const correoAcceso = form.correoElectronico.trim();
+      const base = !isEditing
+        ? `Empresa creada. Se enviaron las credenciales de acceso a ${correoAcceso}.`
+        : creaUsuario
+          ? `Cambios guardados. Se creó el usuario y se enviaron las credenciales de acceso a ${correoAcceso}.`
+          : "Cambios guardados.";
       const { message, type } = mensajeFacturaPlan(plan?.factura, base);
       navigate("/admin/companies", { state: { successMessage: message, toastType: type } });
     } catch (err) {
@@ -662,6 +678,16 @@ export default function CompanyFormPage() {
                         <p className="text-xs text-brand-600 mb-4">
                           El correo electrónico funcionará como usuario de acceso principal para esta empresa.
                         </p>
+                        {isEditing && !tieneUsuario && (
+                          <div
+                            className="mb-4 rounded-brand-md border border-fiscal-warning/40 bg-fiscal-warning/10 p-3 text-xs text-neutralCustom-800"
+                            role="status"
+                          >
+                            Esta empresa todavía no tiene usuario de acceso (se trajo desde Alegra). Registra su correo
+                            real y el nombre del administrador: al guardar se creará el usuario y se le enviará una
+                            clave temporal.
+                          </div>
+                        )}
 
                         <div>
                           <label htmlFor="cf-correo" className="block text-sm font-medium text-neutralCustom-700 mb-1">
@@ -679,6 +705,7 @@ export default function CompanyFormPage() {
                             <FieldError fieldId={"cf-correo"}>{errors.correoElectronico}</FieldError>
                           )}
                           {isEditing &&
+                            tieneUsuario &&
                             !errors.correoElectronico &&
                             form.correoElectronico.trim().toLowerCase() !== correoOriginal.toLowerCase() && (
                               <p className="mt-1 text-xs text-brand-700" role="status">
@@ -695,18 +722,17 @@ export default function CompanyFormPage() {
                           <input
                             id="cf-nombre-usuario"
                             type="text"
-                            disabled={isEditing}
                             value={form.nombreUsuario}
                             onChange={handleChange("nombreUsuario")}
-                            className={`field w-full disabled:opacity-60 disabled:cursor-not-allowed ${errors.nombreUsuario ? "border-fiscal-danger field-invalid" : "border-brand-200"}`}
+                            className={`field w-full ${errors.nombreUsuario ? "border-fiscal-danger field-invalid" : "border-brand-200"}`}
                             {...fieldA11y("cf-nombre-usuario", errors.nombreUsuario)}
                           />
                           {errors.nombreUsuario && (
                             <FieldError fieldId={"cf-nombre-usuario"}>{errors.nombreUsuario}</FieldError>
                           )}
-                          {!isEditing && (
+                          {creaUsuario && (
                             <p className="mt-1 text-xs text-brand-600">
-                              Se le enviara una clave temporal a este correo para su primer inicio de sesion.
+                              Se le enviará una clave temporal a este correo para su primer inicio de sesión.
                             </p>
                           )}
                         </div>

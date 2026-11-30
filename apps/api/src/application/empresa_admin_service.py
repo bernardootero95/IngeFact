@@ -6,9 +6,10 @@ from datetime import date
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from src.application.suscripcion_service import contar_documentos_usados
+from src.application.usuario_tenant import enviar_invitacion_tenant, nuevo_usuario_tenant
 from src.core.alegra_client import AlegraApiError, AlegraClient, AlegraTransientError
 from src.core.alegra_errors import map_alegra_error
 from src.core.config import get_settings
@@ -20,6 +21,7 @@ from src.core.email_templates import (
 from src.core.logo_empresa import decodificar_logo
 from src.core.precio_paquete import precio_paquete
 from src.domain.empresa import (
+    CORREO_SIN_ASIGNAR,
     ActualizarDatosContactoRequest,
     ActualizarEmpresaRequest,
     CambiarPlanRequest,
@@ -82,7 +84,10 @@ class EmpresaAdminService:
         exponen el detalle de una empresa."""
         activa = next((s for s in empresa.suscripciones if s.estado == "activa"), None)
         documentos_usados = contar_documentos_usados(self.db, activa) if activa else None
-        return EmpresaDetailResponse.from_empresa(empresa, documentos_usados=documentos_usados)
+        usuario = empresa.usuarios[0] if empresa.usuarios else None
+        return EmpresaDetailResponse.from_empresa(
+            empresa, documentos_usados=documentos_usados, usuario_nombre=usuario.nombre if usuario else None
+        )
 
     def listar(
         self,
@@ -90,7 +95,11 @@ class EmpresaAdminService:
         fecha_desde: date | None = None,
         fecha_hasta: date | None = None,
     ) -> list[Empresa]:
-        query = select(Empresa).options(joinedload(Empresa.suscripciones)).order_by(Empresa.creado.desc())
+        query = (
+            select(Empresa)
+            .options(joinedload(Empresa.suscripciones), selectinload(Empresa.usuarios))
+            .order_by(Empresa.creado.desc())
+        )
         if estado:
             query = query.where(Empresa.estado == estado)
         if fecha_desde:
@@ -102,7 +111,9 @@ class EmpresaAdminService:
     def obtener(self, empresa_id: uuid.UUID) -> Empresa:
         empresa = (
             self.db.execute(
-                select(Empresa).options(joinedload(Empresa.suscripciones)).where(Empresa.id == empresa_id)
+                select(Empresa)
+                .options(joinedload(Empresa.suscripciones), selectinload(Empresa.usuarios))
+                .where(Empresa.id == empresa_id)
             )
             .unique()
             .scalar_one_or_none()
@@ -113,13 +124,24 @@ class EmpresaAdminService:
 
     def actualizar(self, empresa_id: uuid.UUID, data: ActualizarEmpresaRequest) -> Empresa:
         """Alegra va primero: si rechaza el cambio no se guarda nada, asi
-        IngeFact y Alegra no quedan con datos distintos."""
+        IngeFact y Alegra no quedan con datos distintos.
+
+        Una empresa que llego del sync con Alegra no tiene usuario de acceso:
+        si se manda `nombre_usuario`, se le crea uno y se le envia la
+        invitacion con clave temporal (en vez del aviso de cambio de correo)."""
         empresa = self.obtener(empresa_id)
         usuarios = self.db.query(UsuarioEmpresa).filter(UsuarioEmpresa.empresa_id == empresa.id).all()
         correo_anterior = usuarios[0].email if usuarios else empresa.correo_electronico
         cambia_correo = data.correo_electronico is not None and data.correo_electronico != empresa.correo_electronico
-        if cambia_correo:
-            self._validar_correo_disponible(data.correo_electronico, empresa.id)
+        correo_final = data.correo_electronico if cambia_correo else empresa.correo_electronico
+        crea_usuario = not usuarios and data.nombre_usuario is not None
+        if crea_usuario and (not correo_final or correo_final == CORREO_SIN_ASIGNAR):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "Para crear el usuario de acceso, registra el correo real de la empresa.",
+            )
+        if cambia_correo or crea_usuario:
+            self._validar_correo_disponible(correo_final, empresa.id)
 
         datos_alegra_antes = _datos_alegra(empresa)
         empresa.razon_social = data.razon_social
@@ -145,6 +167,12 @@ class EmpresaAdminService:
             empresa.correo_electronico = data.correo_electronico
             for usuario in usuarios:
                 usuario.email = data.correo_electronico
+        if usuarios and data.nombre_usuario is not None:
+            usuarios[0].nombre = data.nombre_usuario
+        password_temporal = None
+        if crea_usuario:
+            nuevo, password_temporal = nuevo_usuario_tenant(empresa.id, data.nombre_usuario, correo_final)
+            self.db.add(nuevo)
 
         datos_alegra = _datos_alegra(empresa)
         if empresa.id_alegra and datos_alegra != datos_alegra_antes:
@@ -160,7 +188,11 @@ class EmpresaAdminService:
             raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un usuario con ese correo.") from exc
         self.db.refresh(empresa)
 
-        if cambia_correo:
+        if crea_usuario:
+            enviar_invitacion_tenant(
+                self._email_client or EmailClient(), data.nombre_usuario, correo_final, password_temporal
+            )
+        elif cambia_correo:
             nombre = usuarios[0].nombre if usuarios else empresa.razon_social
             self._avisar_cambio_correo(nombre, correo_anterior, empresa.correo_electronico)
         return empresa
