@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from src.application.empresa_admin_service import EmpresaAdminService
 from src.core.alegra_client import AlegraApiError, AlegraTransientError
-from src.domain.empresa import ActualizarDatosContactoRequest, ActualizarEmpresaRequest, CambiarPlanRequest
+from src.domain.empresa import CORREO_SIN_ASIGNAR, ActualizarDatosContactoRequest, ActualizarEmpresaRequest, CambiarPlanRequest
 from src.infrastructure.db.models import Empresa, Suscripcion, UsuarioEmpresa
 from tests.conftest import FakeEmailClient
 
@@ -217,6 +217,95 @@ def test_actualizar_correo_sin_alegra_ni_envio_exitoso_igual_guarda(db_session):
     )
 
     assert actualizada.correo_electronico == "nuevo@example.com"
+
+
+def test_actualizar_empresa_sin_usuario_crea_el_usuario_y_le_envia_la_invitacion(db_session):
+    # Empresa traida por el sync con Alegra: sin usuario y con el correo de relleno.
+    empresa = _crear_empresa(db_session, correo_electronico=CORREO_SIN_ASIGNAR)
+    email = FakeEmailClient()
+
+    actualizada = EmpresaAdminService(db_session, email_client=email).actualizar(
+        empresa.id, _request(empresa, correo_electronico="Contacto@Cliente.com", nombre_usuario="  Ana Ruiz ")
+    )
+
+    usuario = db_session.query(UsuarioEmpresa).filter(UsuarioEmpresa.empresa_id == empresa.id).one()
+    assert actualizada.correo_electronico == "contacto@cliente.com"
+    assert usuario.email == "contacto@cliente.com"
+    assert usuario.nombre == "Ana Ruiz"
+    assert usuario.debe_cambiar_password is True
+    # Solo la invitacion (con la clave temporal) -- no el aviso de cambio de correo.
+    assert [e["to"] for e in email.sent] == ["contacto@cliente.com"]
+    assert email.sent[0]["subject"] == "Tu cuenta de IngeFact está lista"
+    assert EmpresaAdminService(db_session).construir_respuesta_detalle(actualizada).usuario_nombre == "Ana Ruiz"
+
+
+def test_actualizar_empresa_sin_usuario_con_correo_de_relleno_no_crea_usuario(db_session):
+    empresa = _crear_empresa(db_session, correo_electronico=CORREO_SIN_ASIGNAR)
+    email = FakeEmailClient()
+
+    with pytest.raises(HTTPException) as exc_info:
+        EmpresaAdminService(db_session, email_client=email).actualizar(
+            empresa.id, _request(empresa, nombre_usuario="Ana Ruiz")
+        )
+
+    assert exc_info.value.status_code == 400
+    assert db_session.query(UsuarioEmpresa).filter(UsuarioEmpresa.empresa_id == empresa.id).count() == 0
+    assert email.sent == []
+
+
+def test_actualizar_empresa_sin_usuario_con_correo_de_otra_empresa_responde_409(db_session):
+    otra = _crear_empresa(db_session, numero_identificacion="900618468", correo_electronico="ocupado@example.com")
+    _crear_usuario(db_session, otra, email="ocupado@example.com")
+    empresa = _crear_empresa(db_session, correo_electronico=CORREO_SIN_ASIGNAR)
+
+    with pytest.raises(HTTPException) as exc_info:
+        EmpresaAdminService(db_session, email_client=FakeEmailClient()).actualizar(
+            empresa.id, _request(empresa, correo_electronico="ocupado@example.com", nombre_usuario="Ana Ruiz")
+        )
+
+    assert exc_info.value.status_code == 409
+    assert db_session.query(UsuarioEmpresa).filter(UsuarioEmpresa.empresa_id == empresa.id).count() == 0
+
+
+def test_actualizar_empresa_sin_usuario_sin_nombre_no_crea_usuario(db_session):
+    # Clientes que no mandan nombre_usuario (p. ej. solo suspender) siguen igual.
+    empresa = _crear_empresa(db_session, correo_electronico=CORREO_SIN_ASIGNAR)
+
+    EmpresaAdminService(db_session, email_client=FakeEmailClient()).actualizar(
+        empresa.id, _request(empresa, estado="inactivo")
+    )
+
+    assert db_session.query(UsuarioEmpresa).filter(UsuarioEmpresa.empresa_id == empresa.id).count() == 0
+
+
+def test_actualizar_nombre_usuario_renombra_al_usuario_existente_sin_enviar_correos(db_session):
+    empresa = _crear_empresa(db_session)
+    usuario = _crear_usuario(db_session, empresa)
+    email = FakeEmailClient()
+
+    EmpresaAdminService(db_session, email_client=email).actualizar(
+        empresa.id, _request(empresa, nombre_usuario="Ana Maria Demo")
+    )
+
+    db_session.refresh(usuario)
+    assert usuario.nombre == "Ana Maria Demo"
+    assert db_session.query(UsuarioEmpresa).filter(UsuarioEmpresa.empresa_id == empresa.id).count() == 1
+    assert email.sent == []
+
+
+def test_actualizar_nombre_usuario_vacio_falla_validacion():
+    with pytest.raises(ValidationError):
+        ActualizarEmpresaRequest(razon_social="Empresa Demo", nombre_usuario="   ", estado="activo")
+
+
+def test_respuesta_detalle_expone_el_nombre_del_usuario_o_none(db_session):
+    con_usuario = _crear_empresa(db_session)
+    _crear_usuario(db_session, con_usuario)
+    sin_usuario = _crear_empresa(db_session, numero_identificacion="900618468")
+    service = EmpresaAdminService(db_session)
+
+    assert service.construir_respuesta_detalle(service.obtener(con_usuario.id)).usuario_nombre == "Ana Demo"
+    assert service.construir_respuesta_detalle(service.obtener(sin_usuario.id)).usuario_nombre is None
 
 
 def test_actualizar_correo_invalido_falla_validacion():

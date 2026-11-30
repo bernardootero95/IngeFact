@@ -6,13 +6,12 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from src.application.usuario_tenant import enviar_invitacion_tenant, nuevo_usuario_tenant
 from src.core.alegra_client import AlegraApiError, AlegraClient, AlegraTransientError
 from src.core.alegra_errors import map_alegra_error
 from src.core.alegra_webhooks import construir_config_webhooks, webhooks_configurados
 from src.core.config import get_settings
-from src.core.email_client import EmailClient, EmailSendError
-from src.core.email_templates import plantilla_invitacion_tenant
-from src.core.security import generate_temp_password, hash_password
+from src.core.email_client import EmailClient
 from src.domain.empresa import CrearEmpresaRequest
 from src.infrastructure.db.models import CompanyStatus, Empresa, UsuarioEmpresa
 
@@ -105,14 +104,7 @@ class CreateEmpresaAlegraService:
         correo. Va antes de _provisionar_en_alegra (no depende de que Alegra
         responda) para que crear() solo lo llame una vez -- reintentar() no
         pasa por aqui, asi que no hace falta chequear si ya existe."""
-        password_temporal = generate_temp_password()
-        usuario = UsuarioEmpresa(
-            empresa_id=empresa.id,
-            nombre=data.nombre_usuario,
-            email=data.correo_electronico,
-            password_hash=hash_password(password_temporal),
-            debe_cambiar_password=True,
-        )
+        usuario, password_temporal = nuevo_usuario_tenant(empresa.id, data.nombre_usuario, data.correo_electronico)
         self.db.add(usuario)
         try:
             self.db.commit()
@@ -120,12 +112,7 @@ class CreateEmpresaAlegraService:
             self.db.rollback()
             raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un usuario con ese correo.") from exc
 
-        login_url = f"{get_settings().user_app_url}/login"
-        subject, html = plantilla_invitacion_tenant(data.nombre_usuario, data.correo_electronico, password_temporal, login_url)
-        try:
-            self.email_client.send(to=data.correo_electronico, subject=subject, html=html)
-        except EmailSendError as exc:
-            logger.error("No se pudo enviar el correo de invitacion a %s: %s", data.correo_electronico, exc)
+        enviar_invitacion_tenant(self.email_client, data.nombre_usuario, data.correo_electronico, password_temporal)
 
     def reintentar(self, empresa_id: uuid.UUID) -> Empresa:
         empresa = self.db.get(Empresa, empresa_id)
