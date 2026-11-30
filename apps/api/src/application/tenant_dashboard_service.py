@@ -5,6 +5,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from src.application.cliente_service import ClienteService
+from src.application.pasos_omitidos_service import ordenar_omitidos
 from src.application.producto_service import ProductoService
 from src.application.resolucion_dian_service import ResolucionDianService
 from src.domain.tenant_dashboard import (
@@ -14,7 +15,7 @@ from src.domain.tenant_dashboard import (
     rango_mes,
     rango_mes_anterior,
 )
-from src.infrastructure.db.models import Factura
+from src.infrastructure.db.models import Empresa, Factura
 
 
 class TenantDashboardService:
@@ -34,7 +35,12 @@ class TenantDashboardService:
             facturacion_mes_anterior=self._facturacion_entre(empresa_id, *rango_mes_anterior(hoy)),
             productos_registrados=ProductoService(self.db).contar(empresa_id),
             tiene_facturas=self._tiene_facturas(empresa_id),
+            pasos_omitidos=self._pasos_omitidos(empresa_id),
         )
+
+    def _pasos_omitidos(self, empresa_id: uuid.UUID) -> list[str]:
+        empresa = self.db.get(Empresa, empresa_id)
+        return ordenar_omitidos(empresa.pasos_omitidos if empresa else None)
 
     @staticmethod
     def _emitidas(empresa_id: uuid.UUID):

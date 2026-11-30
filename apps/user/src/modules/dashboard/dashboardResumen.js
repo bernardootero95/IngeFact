@@ -65,47 +65,68 @@ export function textoDiasPlan(dias) {
 }
 
 /**
- * Pasos para dejar la empresa lista para facturar, en el orden en que se
- * hacen. `kpis` viene de /tenant/dashboard.
+ * Pasos de primeros pasos, en el orden en que se hacen. `kpis` viene de
+ * /tenant/dashboard. Ningún paso bloquea a otro: se pueden hacer en cualquier
+ * orden. Los `omitible` se pueden omitir (p. ej. una empresa que solo usa
+ * aceptación de facturas recibidas); la habilitación no, porque sin ella
+ * tampoco se pueden registrar eventos ante la DIAN.
+ * Un paso hecho cuenta como hecho aunque se haya omitido antes.
  */
 export function pasosConfiguracion(empresa, kpis) {
+  const omitidos = new Set(kpis?.pasos_omitidos ?? []);
+  const paso = (datos, omitible = true) => ({
+    ...datos,
+    omitible,
+    omitido: omitible && !datos.hecho && omitidos.has(datos.id),
+  });
   return [
-    {
-      id: "alegra",
-      titulo: "Habilitar facturación electrónica",
-      ayuda: "Completa la habilitación ante la DIAN.",
-      ruta: "/settings/habilitacion",
-      hecho: Boolean(empresa?.id_alegra),
-    },
-    {
+    paso(
+      {
+        id: "alegra",
+        titulo: "Habilitar facturación electrónica",
+        ayuda: "Completa la habilitación ante la DIAN. La necesitas también para aceptar facturas recibidas.",
+        ruta: "/settings/habilitacion",
+        hecho: Boolean(empresa?.id_alegra),
+      },
+      false,
+    ),
+    paso({
       id: "resolucion",
       titulo: "Configurar la resolución DIAN",
       ayuda: "Registra el prefijo y el rango autorizado.",
       ruta: "/settings/resolution",
       hecho: Boolean(kpis?.resolucion_configurada),
-    },
-    {
+    }),
+    paso({
       id: "cliente",
       titulo: "Registrar tu primer cliente",
       ayuda: "Los datos de a quién le vas a facturar.",
       ruta: "/customers/new",
       hecho: (kpis?.clientes_registrados ?? 0) > 0,
-    },
-    {
+    }),
+    paso({
       id: "producto",
       titulo: "Crear tu primer producto o servicio",
       ayuda: "Lo que vendes, con su precio e impuesto.",
       ruta: "/products/new",
       hecho: (kpis?.productos_registrados ?? 0) > 0,
-    },
-    {
+    }),
+    paso({
       id: "factura",
       titulo: "Emitir tu primera factura",
       ayuda: "Queda lista cuando la DIAN la acepta.",
       ruta: "/invoices/new",
       hecho: Boolean(kpis?.tiene_facturas),
-    },
+    }),
   ];
 }
 
-export const configuracionCompleta = (pasos) => pasos.every((p) => p.hecho);
+/** Hecho u omitido: ya no queda pendiente. */
+export const pasoResuelto = (paso) => paso.hecho || paso.omitido;
+
+export const configuracionCompleta = (pasos) => pasos.every(pasoResuelto);
+
+/** Pasos que aún se pueden omitir (pendientes y omitibles). */
+export const pasosOmitiblesPendientes = (pasos) => pasos.filter((p) => p.omitible && !pasoResuelto(p));
+
+export const pasosOmitidos = (pasos) => pasos.filter((p) => p.omitido);
