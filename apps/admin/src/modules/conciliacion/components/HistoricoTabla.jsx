@@ -1,0 +1,84 @@
+import EstadoBadge from "./EstadoBadge";
+import { formatoCop, formatoNumero, mesLargo } from "../conciliacion";
+
+function Diferencia({ valor, formato }) {
+  if (valor === null || valor === undefined) return <span className="text-neutralCustom-500">—</span>;
+  const color = valor === 0 ? "text-neutralCustom-800" : valor > 0 ? "text-fiscal-danger" : "text-fiscal-info";
+  return (
+    <span className={`font-medium ${color}`}>
+      {valor > 0 ? "+" : ""}
+      {formato(valor)}
+    </span>
+  );
+}
+
+/** Un renglon por mes (del mas nuevo al mas viejo); clic en el mes abre su detalle. */
+export default function HistoricoTabla({ meses, seleccionado, onSeleccionar }) {
+  const filas = [...meses].reverse();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="bg-neutralCustom-50 text-xs uppercase text-neutralCustom-500">
+          <tr>
+            <th scope="col" className="px-4 py-3 text-left font-semibold">Mes</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">Emitidos IngeFact</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">Facturados Alegra</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">Diferencia</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">Costo estimado</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">Valor Alegra</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">Ganancia</th>
+            <th scope="col" className="px-4 py-3 text-left font-semibold">Estado</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-neutralCustom-100 tabular-nums">
+          {filas.map((m) => {
+            const activo = m.mes === seleccionado;
+            return (
+              <tr
+                key={m.mes}
+                onClick={() => onSeleccionar(m.mes)}
+                className={`cursor-pointer transition-colors ${activo ? "bg-brand-50" : "hover:bg-neutralCustom-50"}`}
+              >
+                <th scope="row" className="px-4 py-3 text-left font-medium text-neutralCustom-800 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSeleccionar(m.mes)}
+                    aria-current={activo ? "true" : undefined}
+                    className="rounded-sm hover:text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                  >
+                    {mesLargo(m.mes)}
+                  </button>
+                </th>
+                <td className="px-4 py-3 text-right text-neutralCustom-800">{formatoNumero(m.documentos)}</td>
+                <td className="px-4 py-3 text-right text-neutralCustom-800">
+                  {m.alegra_documentos_facturados === null ? (
+                    <span className="text-neutralCustom-500">—</span>
+                  ) : (
+                    formatoNumero(m.alegra_documentos_facturados)
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <Diferencia valor={m.diferencia_documentos} formato={formatoNumero} />
+                </td>
+                <td className="px-4 py-3 text-right text-neutralCustom-600">{formatoCop(m.costo_alegra_estimado)}</td>
+                <td className="px-4 py-3 text-right text-neutralCustom-800">
+                  {m.alegra_valor_facturado === null ? (
+                    <span className="text-neutralCustom-500">—</span>
+                  ) : (
+                    formatoCop(m.alegra_valor_facturado)
+                  )}
+                </td>
+                <td className={`px-4 py-3 text-right font-medium ${m.ganancia >= 0 ? "text-brand-700" : "text-fiscal-danger"}`}>
+                  {formatoCop(m.ganancia)}
+                </td>
+                <td className="px-4 py-3">
+                  <EstadoBadge resumen={m} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

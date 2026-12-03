@@ -23,6 +23,7 @@ from src.infrastructure.db.models.tokens import PasswordResetToken, RefreshToken
 from src.infrastructure.db.models.usuario_admin import UsuarioAdmin
 from src.infrastructure.db.models.usuario_empresa import UsuarioEmpresa
 from src.infrastructure.db.models.venta_paquete import VentaPaquete
+from src.infrastructure.db.models.conciliacion_alegra import ConciliacionAlegra
 
 __all__ = [
     "AceptacionLegal",
@@ -54,6 +55,7 @@ __all__ = [
     "Suscripcion",
     "ConfiguracionNegocio",
     "VentaPaquete",
+    "ConciliacionAlegra",
     "ResolucionDian",
     "ResolucionDocumentoSoporte",
     "RefreshToken",

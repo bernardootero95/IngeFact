@@ -12,6 +12,7 @@ from src.core.rate_limit import limiter
 from src.presentation.dependencias_plan import bloquear_escritura_con_plan_vencido
 from src.presentation.routes import (
     admin_api_keys,
+    admin_conciliacion,
     auth,
     configuracion,
     dashboard,
@@ -76,6 +77,7 @@ app.include_router(auth.router)
 app.include_router(admin_api_keys.router)
 app.include_router(empresas.router)
 app.include_router(dashboard.router)
+app.include_router(admin_conciliacion.router)
 app.include_router(configuracion.router)
 app.include_router(usuarios_admin.router)
 app.include_router(reference_tables.public_router)

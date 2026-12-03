@@ -5,10 +5,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from src.application import documentos_alegra
 from src.core.email_client import EmailClient, EmailSendError
 from src.core.email_templates import plantilla_alerta_cuota
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
-from src.domain.factura_recibida import ESTADOS_EVENTO_ACEPTADO, ORIGEN_INGEFACT
 from src.infrastructure.db.models import (
     DocumentoSoporte,
     Empresa,
@@ -68,13 +68,9 @@ def contar_documentos_aceptados(db: Session, inicio: datetime, fin: datetime, em
 def contar_documentos_alegra(db: Session, inicio: datetime, fin: datetime) -> int:
     """Documentos de toda la plataforma que Alegra le factura a IngeFact
     entre `inicio` y `fin`: los mismos del cobro al tenant, salvo que Alegra
-    cuenta CADA evento del receptor aceptado. Base del costo de Alegra."""
-    eventos = db.execute(
-        select(func.count())
-        .select_from(EventoReceptor)
-        .where(*_eventos_cobrables(), EventoReceptor.creado >= inicio, EventoReceptor.creado <= fin)
-    ).scalar_one()
-    return _contar_sin_eventos(db, inicio, fin) + eventos
+    cuenta CADA evento del receptor aceptado. Base del costo de Alegra. La
+    definicion vive en documentos_alegra (la comparte la conciliacion)."""
+    return documentos_alegra.contar(db, inicio, fin)
 
 
 def _filtro_empresa(columna, empresa_id) -> tuple:
@@ -82,11 +78,7 @@ def _filtro_empresa(columna, empresa_id) -> tuple:
 
 
 def _eventos_cobrables() -> tuple:
-    # Los leidos de la DIAN (origen "dian") no los transmitio IngeFact: no cuentan.
-    return (
-        EventoReceptor.origen == ORIGEN_INGEFACT,
-        EventoReceptor.legal_status.in_(ESTADOS_EVENTO_ACEPTADO),
-    )
+    return documentos_alegra.eventos_cobrables()
 
 
 def _contar_sin_eventos(db: Session, inicio: datetime, fin: datetime, empresa_id=None) -> int:
