@@ -1,0 +1,173 @@
+"""Historico mensual de documentos emitidos y conciliacion con Alegra.
+
+Para cada mes calendario (hora de Colombia) compara los documentos que
+IngeFact registra como cobrables por Alegra (documentos_alegra) con lo que
+Alegra facturo de verdad (ConciliacionAlegra, escrito por el admin), y arma
+las finanzas del mes: paquetes vendidos, costo de Alegra, servidor,
+comision y ganancia.
+
+El costo del servidor y la comision usan la configuracion vigente (no se
+guarda su historial): en meses viejos son una aproximacion."""
+
+import io
+from datetime import datetime, timedelta
+
+from fastapi import HTTPException, status
+from openpyxl import Workbook
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from src.application import documentos_alegra
+from src.application.configuracion_service import ConfiguracionService
+from src.application.exportacion_service import ExportacionService, Hoja
+from src.application.suscripcion_service import contar_documentos_aceptados
+from src.core.precio_paquete import costo_alegra_mes
+from src.core.tiempo import ZONA_HORARIA_COLOMBIA
+from src.domain.conciliacion_alegra import PATRON_MES
+from src.infrastructure.db.models import ConciliacionAlegra, VentaPaquete
+
+
+def rango_mes(mes: str) -> tuple[datetime, datetime]:
+    """Primer y ultimo instante del mes "AAAA-MM" en hora de Colombia."""
+    coincidencia = PATRON_MES.match(mes or "")
+    if not coincidencia:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="El mes debe tener la forma AAAA-MM."
+        )
+    anio, numero = int(coincidencia.group(1)), int(coincidencia.group(2))
+    inicio = datetime(anio, numero, 1, tzinfo=ZONA_HORARIA_COLOMBIA)
+    siguiente = datetime(anio + numero // 12, numero % 12 + 1, 1, tzinfo=ZONA_HORARIA_COLOMBIA)
+    return inicio, siguiente - timedelta(microseconds=1)
+
+
+def ultimos_meses(cantidad: int, hasta: datetime | None = None) -> list[str]:
+    """Los `cantidad` meses que terminan en el actual, del mas viejo al mas nuevo."""
+    ahora = (hasta or datetime.now(ZONA_HORARIA_COLOMBIA)).astimezone(ZONA_HORARIA_COLOMBIA)
+    indice = ahora.year * 12 + ahora.month - 1
+    return [f"{i // 12}-{i % 12 + 1:02d}" for i in range(indice - cantidad + 1, indice + 1)]
+
+
+def _fecha_local(valor: datetime | None):
+    # openpyxl no guarda datetimes con zona: se escribe la hora de Colombia.
+    return valor.astimezone(ZONA_HORARIA_COLOMBIA).replace(tzinfo=None) if valor else None
+
+
+class ConciliacionAlegraService:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def historico(self, meses: int) -> list[dict]:
+        config = ConfiguracionService(self.db).obtener()
+        registros = self._conciliaciones()
+        return [self._resumen(mes, config, registros.get(mes)) for mes in ultimos_meses(meses)]
+
+    def detalle(self, mes: str) -> dict:
+        inicio, fin = rango_mes(mes)
+        config = ConfiguracionService(self.db).obtener()
+        registro = self.db.get(ConciliacionAlegra, mes)
+        return {
+            "resumen": self._resumen(mes, config, registro),
+            "por_empresa": documentos_alegra.contar_por_empresa(self.db, inicio, fin),
+            "documentos": documentos_alegra.listar(self.db, inicio, fin),
+        }
+
+    def guardar(self, mes: str, documentos_facturados, valor_facturado, notas) -> dict:
+        rango_mes(mes)
+        registro = self.db.get(ConciliacionAlegra, mes) or ConciliacionAlegra(mes=mes)
+        registro.documentos_facturados = documentos_facturados
+        registro.valor_facturado = valor_facturado
+        registro.notas = notas
+        self.db.add(registro)
+        self.db.commit()
+        return self.detalle(mes)
+
+    def libro_excel(self, mes: str) -> bytes:
+        datos = self.detalle(mes)
+        resumen = datos["resumen"]
+        nombres = documentos_alegra.NOMBRE_TIPO
+        tipos = documentos_alegra.TIPOS_DOCUMENTO_ALEGRA
+
+        filas_resumen = [(nombres[t], resumen["por_tipo"][t]) for t in tipos]
+        filas_resumen += [
+            ("Total registrado en IngeFact", resumen["documentos"]),
+            ("Documentos facturados por Alegra", resumen["alegra_documentos_facturados"]),
+            ("Diferencia (Alegra - IngeFact)", resumen["diferencia_documentos"]),
+            ("Costo estimado de Alegra (COP)", resumen["costo_alegra_estimado"]),
+            ("Valor facturado por Alegra (COP)", resumen["alegra_valor_facturado"]),
+            ("Diferencia de valor (COP)", resumen["diferencia_valor"]),
+        ]
+        hojas = (
+            Hoja(f"Resumen {mes}", ("Concepto", "Valor"), filas_resumen),
+            Hoja(
+                "Por empresa",
+                ("Empresa", "NIT", *(nombres[t] for t in tipos), "Total"),
+                [
+                    (e["razon_social"], e["nit"], *(e["por_tipo"][t] for t in tipos), e["total"])
+                    for e in datos["por_empresa"]
+                ],
+            ),
+            Hoja(
+                "Documentos",
+                ("Fecha de envío", "Tipo", "Número", "Empresa", "NIT", "CUFE / CUDE / CUNE", "Estado"),
+                [
+                    (
+                        _fecha_local(d["fecha"]),
+                        nombres[d["tipo"]],
+                        d["numero"],
+                        d["razon_social"],
+                        d["nit"],
+                        d["codigo_unico"],
+                        d["estado"],
+                    )
+                    for d in datos["documentos"]
+                ],
+            ),
+        )
+        libro = Workbook()
+        libro.remove(libro.active)
+        for hoja in hojas:
+            ExportacionService._escribir_hoja(libro, hoja)
+        salida = io.BytesIO()
+        libro.save(salida)
+        return salida.getvalue()
+
+    def _conciliaciones(self) -> dict[str, ConciliacionAlegra]:
+        return {r.mes: r for r in self.db.execute(select(ConciliacionAlegra)).scalars()}
+
+    def _resumen(self, mes: str, config: dict, registro: ConciliacionAlegra | None) -> dict:
+        inicio, fin = rango_mes(mes)
+        por_tipo = documentos_alegra.contar_por_tipo(self.db, inicio, fin)
+        documentos = sum(por_tipo.values())
+        paquetes, ingresos = self.db.execute(
+            select(func.count(), func.coalesce(func.sum(VentaPaquete.precio), 0)).where(
+                VentaPaquete.creado >= inicio, VentaPaquete.creado <= fin
+            )
+        ).one()
+        ingresos = float(ingresos)
+
+        alegra_documentos = registro.documentos_facturados if registro else None
+        alegra_valor = float(registro.valor_facturado) if registro and registro.valor_facturado is not None else None
+        costo_estimado = costo_alegra_mes(documentos)
+        costo_alegra = alegra_valor if alegra_valor is not None else costo_estimado
+        costo_servidor = config["costo_servidor_usd"] * config["trm_usd_cop"]
+        comision = ingresos * config["comision_paquetes_pct"] / 100
+
+        return {
+            "mes": mes,
+            "documentos": documentos,
+            "por_tipo": por_tipo,
+            "documentos_cobrados_clientes": contar_documentos_aceptados(self.db, inicio, fin),
+            "paquetes_vendidos": paquetes,
+            "ingresos_paquetes": ingresos,
+            "costo_alegra_estimado": costo_estimado,
+            "costo_alegra": costo_alegra,
+            "costo_alegra_es_real": alegra_valor is not None,
+            "costo_servidor_cop": costo_servidor,
+            "comision": comision,
+            "ganancia": ingresos - costo_alegra - costo_servidor - comision,
+            "alegra_documentos_facturados": alegra_documentos,
+            "alegra_valor_facturado": alegra_valor,
+            "diferencia_documentos": alegra_documentos - documentos if alegra_documentos is not None else None,
+            "diferencia_valor": alegra_valor - costo_estimado if alegra_valor is not None else None,
+            "notas": registro.notas if registro else None,
+        }
