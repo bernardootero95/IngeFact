@@ -15,6 +15,7 @@ import Companies from "./modules/companies/pages/Companies";
 import CompanyFormPage from "./modules/companies/pages/CompanyFormPage";
 import PricingCalculator from "./modules/pricing/pages/PricingCalculator";
 import SettingsPage from "./modules/settings/pages/SettingsPage";
+import ConciliacionPage from "./modules/conciliacion/pages/ConciliacionPage";
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuthStore();
@@ -145,6 +146,15 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ReferenceFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/conciliacion"
+          element={
+            <ProtectedRoute>
+              <ConciliacionPage />
             </ProtectedRoute>
           }
         />
