@@ -353,7 +353,10 @@ def motivo_omision_fila(fila, nit_empresa: str) -> str | None:
         return MOTIVO_OTRO_RECEPTOR
     if fila.estado and not normalizar_texto(fila.estado).startswith("aprobado"):
         return MOTIVO_NO_APROBADA
-    if fila.forma_pago != FORMA_PAGO_CREDITO:
+    # El reporte deja la forma de pago vacia en documentos antiguos (visto en
+    # facturas de inicios de 2025). Vacia no es contado: pasa, y la decide el
+    # XML real al cargarla.
+    if fila.forma_pago and fila.forma_pago != FORMA_PAGO_CREDITO:
         return MOTIVO_CONTADO
     return None
 
