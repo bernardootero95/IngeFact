@@ -154,6 +154,26 @@ def test_leer_reporte_deja_solo_facturas_recibidas_a_credito_de_la_empresa(db_se
     assert fake.consultados == []  # leer no llama a la DIAN
 
 
+def test_leer_reporte_deja_pasar_forma_de_pago_vacia_para_validarla_con_el_xml(db_session):
+    """El reporte de la DIAN trae vacia la forma de pago en facturas antiguas;
+    vacia no es contado, la decide el XML al cargarla."""
+    empresa = _crear_empresa(db_session)
+    service, _ = _servicio(db_session, {
+        "vacia-credito": _respuesta_dian(),
+        "vacia-contado": _respuesta_dian(_xml_factura(forma_pago="1")),
+    })
+    contenido = _excel([_fila("vacia-credito", forma_pago=""), _fila("vacia-contado", forma_pago="")])
+
+    lectura = service.leer_reporte_dian(empresa.id, _request(contenido))
+    assert [c.cufe for c in lectura.candidatas] == ["vacia-credito", "vacia-contado"]
+    assert lectura.omitidas == []
+
+    por_cufe = {r.cufe: r for r in service.cargar_lote(empresa.id, ["vacia-credito", "vacia-contado"])}
+    assert por_cufe["vacia-credito"].resultado == "cargada"
+    assert por_cufe["vacia-contado"].resultado == "omitida"
+    assert "contado" in por_cufe["vacia-contado"].mensaje
+
+
 def test_leer_reporte_omite_las_ya_registradas(db_session):
     empresa = _crear_empresa(db_session)
     service, _ = _servicio(db_session, {"credito-1": _respuesta_dian()})
