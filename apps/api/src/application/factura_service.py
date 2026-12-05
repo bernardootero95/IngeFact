@@ -15,6 +15,7 @@ from src.application.resolucion_dian_service import ResolucionDianService
 from src.application.habilitacion_dian_service import HabilitacionDianService
 from src.application.suscripcion_service import revisar_alerta_cuota_por_empresa, verificar_cupo_disponible
 from src.core.alegra_client import AlegraApiError, AlegraClient, AlegraTransientError
+from src.core.alegra_reintentos import consultar_documento_recien_creado
 from src.core.alegra_errors import map_alegra_error
 from src.core.calculo_linea import base_gravable_iva, calcular_linea
 from src.core.tiempo import fecha_documento_colombia, hoy_colombia
@@ -106,15 +107,24 @@ class FacturaService:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Factura no encontrada.")
         return factura
 
-    def obtener_url_xml(self, empresa_id: uuid.UUID, factura_id: uuid.UUID) -> str:
+    def obtener_url_xml(
+        self, empresa_id: uuid.UUID, factura_id: uuid.UUID, recien_emitida: bool = False
+    ) -> str:
         """La URL de S3 es temporal (expira en 1h, ver docs/alegra-investigacion.md)
-        -- nunca se persiste, se vuelve a pedir a Alegra cada vez."""
+        -- nunca se persiste, se vuelve a pedir a Alegra cada vez.
+
+        `recien_emitida`: la factura se acaba de crear en Alegra en este mismo
+        request (correo automatico tras enviar) -- reintenta si Alegra todavia
+        responde 403/404, ver core/alegra_reintentos.py."""
         factura = self.obtener(empresa_id, factura_id)
         if not factura.alegra_invoice_id:
             raise HTTPException(status.HTTP_409_CONFLICT, "Esta factura todavía no fue enviada a la DIAN.")
 
+        def consultar() -> dict:
+            return self._alegra_client.get_invoice(factura.alegra_invoice_id)
+
         try:
-            respuesta = self._alegra_client.get_invoice(factura.alegra_invoice_id)
+            respuesta = consultar_documento_recien_creado(consultar) if recien_emitida else consultar()
         except AlegraApiError as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, map_alegra_error(exc.status_code, exc.body))
 
@@ -541,13 +551,15 @@ def _enviar_correo_factura(
     alegra_client: AlegraClient | None,
     email_client: EmailClient,
     destinatario: str,
+    recien_emitida: bool = False,
 ) -> None:
     """Arma y envia el correo -- deja propagar cualquier error (XML no
     disponible, EmailSendError, etc.) para que cada llamador decida si es
     best-effort o debe reportarse. Asume que factura.estado == 'aceptada' y
-    que `destinatario` ya esta resuelto -- eso lo valida el llamador."""
+    que `destinatario` ya esta resuelto -- eso lo valida el llamador.
+    `recien_emitida`: ver FacturaService.obtener_url_xml."""
     servicio = FacturaService(db, alegra_client)
-    url_xml = servicio.obtener_url_xml(factura.empresa_id, factura.id)
+    url_xml = servicio.obtener_url_xml(factura.empresa_id, factura.id, recien_emitida=recien_emitida)
     xml_bytes = servicio._alegra_client.fetch_raw(url_xml)
     firma_digital = servicio.obtener_firma_digital(factura.empresa_id, factura.id)
     pdf_bytes = generar_representacion_pdf(db, factura, firma_digital)
@@ -588,7 +600,12 @@ def notificar_factura_aceptada(
 
     try:
         _enviar_correo_factura(
-            db, factura, alegra_client, email_client or EmailClient(), factura.cliente.correo_electronico
+            db,
+            factura,
+            alegra_client,
+            email_client or EmailClient(),
+            factura.cliente.correo_electronico,
+            recien_emitida=True,
         )
     except Exception as exc:  # noqa: BLE001 -- best-effort, ver docstring.
         logger.error("No se pudo notificar la factura %s por correo: %s", factura.id, exc)
