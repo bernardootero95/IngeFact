@@ -809,6 +809,107 @@ def test_notificar_factura_aceptada_envia_correo_con_qr_y_xml_adjunto(db_session
     assert adjuntos_por_nombre["SETP1.png"]["content_id"] == "qr-code"
 
 
+class _FakeAlegraGetInvoiceFallaPrimero(_FakeAlegraClient):
+    """get_invoice responde con `errores_get` (en orden) antes de responder
+    bien -- simula a Alegra cuando todavia no deja consultar una factura
+    recien creada (Sentry INGEFACT-API-2)."""
+
+    def __init__(self, errores_get: list[AlegraApiError], **kwargs):
+        super().__init__(**kwargs)
+        self._errores_get = list(errores_get)
+        self.llamadas_get = 0
+
+    def get_invoice(self, invoice_id: str) -> dict:
+        self.llamadas_get += 1
+        if self._errores_get:
+            raise self._errores_get.pop(0)
+        return super().get_invoice(invoice_id)
+
+
+def _respuesta_factura_aceptada() -> dict:
+    return {
+        "invoice": {
+            "id": "inv-1",
+            "cufe": "cufe-123",
+            "fullNumber": "SETP1",
+            "legalStatus": "ACCEPTED",
+            "qrCodeContent": "contenido-qr",
+        },
+        "files": {"xml": "https://s3.example.com/factura.xml"},
+    }
+
+
+def _preparar_factura_para_correo(db_session):
+    empresa = _crear_empresa(db_session)
+    cliente = _crear_cliente(db_session, empresa.id)
+    producto = _crear_producto(db_session, empresa.id)
+    _crear_resolucion(db_session, empresa.id)
+    _crear_suscripcion(db_session, empresa.id)
+    return empresa, cliente, producto
+
+
+def test_enviar_reintenta_el_xml_si_alegra_aun_no_deja_consultar_la_factura(
+    db_session, fake_email_client, monkeypatch
+):
+    esperas = []
+    monkeypatch.setattr("src.core.alegra_reintentos.time.sleep", esperas.append)
+    monkeypatch.setattr("src.application.factura_service.EmailClient", lambda: fake_email_client)
+    empresa, cliente, producto = _preparar_factura_para_correo(db_session)
+    fake = _FakeAlegraGetInvoiceFallaPrimero(
+        [AlegraApiError(403, {})], response=_respuesta_factura_aceptada(), raw_response=_XML_CON_FIRMA
+    )
+    service = FacturaService(db_session, alegra_client=fake)
+    factura = service.crear_borrador(empresa.id, _payload(cliente.id, producto.id))
+
+    enviada = service.enviar(empresa.id, factura.id, forma_pago="1", metodo_pago="10")
+
+    assert enviada.estado == "aceptada"
+    assert len(esperas) == 1
+    assert len(fake_email_client.sent) == 1
+    assert fake_email_client.sent[0]["to"] == "cliente@example.com"
+
+
+def test_enviar_sin_xml_tras_los_reintentos_no_rompe_el_envio_ni_manda_correo(
+    db_session, fake_email_client, monkeypatch
+):
+    esperas = []
+    monkeypatch.setattr("src.core.alegra_reintentos.time.sleep", esperas.append)
+    monkeypatch.setattr("src.application.factura_service.EmailClient", lambda: fake_email_client)
+    empresa, cliente, producto = _preparar_factura_para_correo(db_session)
+    fake = _FakeAlegraGetInvoiceFallaPrimero(
+        [AlegraApiError(403, {}) for _ in range(10)],
+        response=_respuesta_factura_aceptada(),
+        raw_response=_XML_CON_FIRMA,
+    )
+    service = FacturaService(db_session, alegra_client=fake)
+    factura = service.crear_borrador(empresa.id, _payload(cliente.id, producto.id))
+
+    enviada = service.enviar(empresa.id, factura.id, forma_pago="1", metodo_pago="10")
+
+    assert enviada.estado == "aceptada"
+    assert fake.llamadas_get == 4
+    assert len(esperas) == 3
+    assert fake_email_client.sent == []
+
+
+def test_reenvio_manual_por_correo_no_reintenta_el_xml(db_session, fake_email_client, monkeypatch):
+    esperas = []
+    monkeypatch.setattr("src.core.alegra_reintentos.time.sleep", esperas.append)
+    monkeypatch.setattr("src.application.factura_service.EmailClient", lambda: fake_email_client)
+    empresa, cliente, producto = _preparar_factura_para_correo(db_session)
+    fake = _FakeAlegraGetInvoiceFallaPrimero([], response=_respuesta_factura_aceptada(), raw_response=_XML_CON_FIRMA)
+    service = FacturaService(db_session, alegra_client=fake)
+    factura = service.crear_borrador(empresa.id, _payload(cliente.id, producto.id))
+    service.enviar(empresa.id, factura.id, forma_pago="1", metodo_pago="10")
+    fake._errores_get = [AlegraApiError(403, {})]
+
+    with pytest.raises(HTTPException) as exc_info:
+        service.enviar_por_correo(empresa.id, factura.id)
+
+    assert exc_info.value.status_code == 502
+    assert esperas == []
+
+
 def test_notificar_factura_aceptada_no_hace_nada_si_no_esta_aceptada(db_session, fake_email_client):
     empresa = _crear_empresa(db_session)
     cliente = _crear_cliente(db_session, empresa.id)
