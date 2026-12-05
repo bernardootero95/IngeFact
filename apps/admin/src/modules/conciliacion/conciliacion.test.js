@@ -39,10 +39,12 @@ describe("conciliacion", () => {
       documentos: expect.any(String),
       valor: expect.any(String),
     });
-    expect(validarFacturaAlegra({ documentos: "", valor: "", notas: "" })).toEqual({});
-    expect(payloadFacturaAlegra({ documentos: " 10 ", valor: "", notas: "  " })).toEqual({
+    expect(validarFacturaAlegra({ documentos: "", valor: "", servidor: "", notas: "" })).toEqual({});
+    expect(validarFacturaAlegra({ servidor: "abc" })).toEqual({ servidor: expect.any(String) });
+    expect(payloadFacturaAlegra({ documentos: " 10 ", valor: "", servidor: "35000", notas: "  " })).toEqual({
       documentos_facturados: 10,
       valor_facturado: null,
+      costo_servidor: 35000,
       notas: null,
     });
   });

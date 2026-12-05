@@ -6,6 +6,7 @@ import { formatoCop, formatoNumero, payloadFacturaAlegra, validarFacturaAlegra }
 const desdeResumen = (r) => ({
   documentos: r.alegra_documentos_facturados ?? "",
   valor: r.alegra_valor_facturado ?? "",
+  servidor: r.servidor_valor_facturado ?? "",
   notas: r.notas ?? "",
 });
 
@@ -76,6 +77,29 @@ export default function FacturaAlegraForm({ resumen, onGuardar }) {
         </div>
       </div>
       <div>
+        <label htmlFor="costo-servidor" className="block text-sm font-medium text-neutralCustom-700 mb-1">
+          Costo del servidor (COP)
+        </label>
+        <input
+          id="costo-servidor"
+          type="text"
+          inputMode="decimal"
+          value={valores.servidor}
+          onChange={cambiar("servidor")}
+          placeholder={`Vacío = estimado (${formatoCop(resumen.costo_servidor_estimado)})`}
+          className={`field w-full sm:w-1/2 ${errores.servidor ? "field-invalid" : ""}`}
+          {...fieldA11y("costo-servidor", errores.servidor)}
+          aria-describedby={errores.servidor ? "costo-servidor-error" : "costo-servidor-ayuda"}
+        />
+        <FieldError fieldId="costo-servidor">{errores.servidor}</FieldError>
+        {!errores.servidor && (
+          <p id="costo-servidor-ayuda" className="mt-1 text-xs text-neutralCustom-500">
+            Lo que pagaste por el servidor este mes. Si lo dejas vacío se usa el estimado
+            {resumen.costo_servidor_estimado === 0 ? " (0: IngeFact aún no estaba lanzado)" : " de la configuración"}.
+          </p>
+        )}
+      </div>
+      <div>
         <label htmlFor="alegra-notas" className="block text-sm font-medium text-neutralCustom-700 mb-1">
           Notas <span className="font-normal text-neutralCustom-500">(opcional)</span>
         </label>
@@ -110,6 +134,12 @@ export default function FacturaAlegraForm({ resumen, onGuardar }) {
           <span className="text-neutralCustom-600">Costo estimado con las tarifas</span>
           <span className="font-medium text-neutralCustom-800 tabular-nums">{formatoCop(resumen.costo_alegra_estimado)}</span>
         </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-neutralCustom-600">
+            Costo del servidor {resumen.costo_servidor_es_real ? "(real)" : "(estimado)"}
+          </span>
+          <span className="font-medium text-neutralCustom-800 tabular-nums">{formatoCop(resumen.costo_servidor_cop)}</span>
+        </div>
         {resumen.diferencia_valor !== null && (
           <div className="flex justify-between gap-3">
             <span className="text-neutralCustom-600">Diferencia de valor</span>
@@ -124,7 +154,7 @@ export default function FacturaAlegraForm({ resumen, onGuardar }) {
       {errorGuardar && <p className="text-sm text-fiscal-danger" role="alert">{errorGuardar}</p>}
       <div className="flex justify-end">
         <Button type="submit" variant="primary" disabled={guardando || hayErrores}>
-          {guardando ? "Guardando..." : "Guardar factura de Alegra"}
+          {guardando ? "Guardando..." : "Guardar conciliación"}
         </Button>
       </div>
     </form>

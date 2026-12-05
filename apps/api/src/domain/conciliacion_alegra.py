@@ -14,7 +14,9 @@ class ResumenMesResponse(BaseModel):
     - alegra_*: lo que el admin escribio desde la factura de Alegra (None si
       aun no lo ha escrito); diferencia_* = Alegra - IngeFact.
     - costo_alegra: el valor real facturado si esta escrito; si no, el
-      estimado con las tarifas de core/precio_paquete.py."""
+      estimado con las tarifas de core/precio_paquete.py.
+    - costo_servidor_cop: el real si esta escrito; si no, el estimado con la
+      configuracion vigente (0 antes del mes de lanzamiento de IngeFact)."""
 
     mes: str
     documentos: int
@@ -26,6 +28,9 @@ class ResumenMesResponse(BaseModel):
     costo_alegra: float
     costo_alegra_es_real: bool
     costo_servidor_cop: float
+    costo_servidor_estimado: float
+    costo_servidor_es_real: bool
+    servidor_valor_facturado: float | None
     comision: float
     ganancia: float
     alegra_documentos_facturados: int | None
@@ -71,6 +76,7 @@ class GuardarConciliacionRequest(BaseModel):
 
     documentos_facturados: int | None = Field(default=None, ge=0, le=10_000_000)
     valor_facturado: float | None = Field(default=None, ge=0, le=10_000_000_000)
+    costo_servidor: float | None = Field(default=None, ge=0, le=10_000_000_000)
     notas: str | None = Field(default=None, max_length=1000)
 
     @field_validator("notas")

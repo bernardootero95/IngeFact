@@ -7,6 +7,7 @@ from openpyxl import load_workbook
 
 from src.application import documentos_alegra
 from src.application.conciliacion_alegra_service import ConciliacionAlegraService, rango_mes, ultimos_meses
+from src.application.configuracion_service import ConfiguracionService
 from src.application.suscripcion_service import contar_documentos_alegra
 from src.core.precio_paquete import costo_alegra_mes
 from src.infrastructure.db.models import VentaPaquete
@@ -134,7 +135,9 @@ def test_guardar_lo_facturado_por_alegra_calcula_diferencias_y_usa_el_valor_real
     _poblar(db_session)
     servicio = ConciliacionAlegraService(db_session)
 
-    resumen = servicio.guardar("2026-06", 10, 130000, "  factura FE-123  ")["resumen"]
+    resumen = servicio.guardar(
+        "2026-06", documentos_facturados=10, valor_facturado=130000, costo_servidor=None, notas="  factura FE-123  "
+    )["resumen"]
 
     assert resumen["alegra_documentos_facturados"] == 10
     assert resumen["diferencia_documentos"] == 2
@@ -143,7 +146,9 @@ def test_guardar_lo_facturado_por_alegra_calcula_diferencias_y_usa_el_valor_real
     assert resumen["notas"] == "  factura FE-123  "  # el servicio guarda lo que recibe; el request limpia
 
     # Editar el mismo mes reemplaza la fila.
-    resumen = servicio.guardar("2026-06", None, None, None)["resumen"]
+    resumen = servicio.guardar(
+        "2026-06", documentos_facturados=None, valor_facturado=None, costo_servidor=None, notas=None
+    )["resumen"]
     assert resumen["alegra_documentos_facturados"] is None and resumen["costo_alegra_es_real"] is False
 
 
@@ -169,3 +174,32 @@ def test_rutas_exigen_ser_admin(api_client):
     assert api_client.get("/api/v1/admin/conciliacion/2026-06").status_code in (401, 403)
     assert api_client.put("/api/v1/admin/conciliacion/2026-06", json={}).status_code in (401, 403)
     assert api_client.get("/api/v1/admin/conciliacion/2026-06/excel").status_code in (401, 403)
+
+
+def test_antes_del_lanzamiento_no_se_estima_costo_de_servidor(db_session):
+    resumen = ConciliacionAlegraService(db_session).detalle("2026-08")["resumen"]
+
+    assert resumen["costo_servidor_estimado"] == 0
+    assert resumen["costo_servidor_cop"] == 0 and resumen["costo_servidor_es_real"] is False
+
+
+def test_desde_el_lanzamiento_se_estima_con_la_configuracion(db_session):
+    config = ConfiguracionService(db_session).obtener()
+
+    resumen = ConciliacionAlegraService(db_session).detalle("2026-09")["resumen"]
+
+    assert resumen["costo_servidor_estimado"] == config["costo_servidor_usd"] * config["trm_usd_cop"]
+    assert resumen["costo_servidor_cop"] == resumen["costo_servidor_estimado"]
+
+
+def test_costo_real_del_servidor_reemplaza_el_estimado_y_entra_en_la_ganancia(db_session):
+    servicio = ConciliacionAlegraService(db_session)
+    sin_real = servicio.detalle("2026-10")["resumen"]
+
+    resumen = servicio.guardar(
+        "2026-10", documentos_facturados=None, valor_facturado=None, costo_servidor=40000, notas=None
+    )["resumen"]
+
+    assert resumen["costo_servidor_cop"] == 40000 and resumen["costo_servidor_es_real"] is True
+    assert resumen["servidor_valor_facturado"] == 40000
+    assert resumen["ganancia"] == sin_real["ganancia"] + sin_real["costo_servidor_cop"] - 40000
