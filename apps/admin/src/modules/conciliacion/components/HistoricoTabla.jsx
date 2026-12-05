@@ -12,8 +12,12 @@ function Diferencia({ valor, formato }) {
   );
 }
 
-/** Un renglon por mes (del mas nuevo al mas viejo); clic en el mes abre su detalle. */
-export default function HistoricoTabla({ meses, seleccionado, onSeleccionar }) {
+/**
+ * Un renglon por mes (del mas nuevo al mas viejo); clic en el mes abre su
+ * detalle. Al pie, el acumulado del periodo: lo facturado por Alegra solo
+ * suma los meses ya conciliados.
+ */
+export default function HistoricoTabla({ meses, acumulado, etiquetaAcumulado, seleccionado, onSeleccionar }) {
   const filas = [...meses].reverse();
   return (
     <div className="overflow-x-auto">
@@ -85,6 +89,43 @@ export default function HistoricoTabla({ meses, seleccionado, onSeleccionar }) {
             );
           })}
         </tbody>
+        {acumulado && meses.length > 0 && (
+          <tfoot className="border-t-2 border-neutralCustom-200 bg-neutralCustom-50 font-semibold tabular-nums">
+            <tr>
+              <th scope="row" className="px-4 py-3 text-left text-neutralCustom-800 whitespace-nowrap">
+                {etiquetaAcumulado}
+              </th>
+              <td className="px-4 py-3 text-right text-neutralCustom-800">{formatoNumero(acumulado.documentos)}</td>
+              <td className="px-4 py-3 text-right text-neutralCustom-800">
+                {acumulado.alegra_documentos_facturados === null ? (
+                  <span className="font-normal text-neutralCustom-500">—</span>
+                ) : (
+                  formatoNumero(acumulado.alegra_documentos_facturados)
+                )}
+              </td>
+              <td className="px-4 py-3 text-right">
+                <Diferencia valor={acumulado.diferencia_documentos} formato={formatoNumero} />
+              </td>
+              <td className="px-4 py-3 text-right text-neutralCustom-700">{formatoCop(acumulado.costo_alegra_estimado)}</td>
+              <td className="px-4 py-3 text-right text-neutralCustom-800">
+                {acumulado.alegra_valor_facturado === null ? (
+                  <span className="font-normal text-neutralCustom-500">—</span>
+                ) : (
+                  formatoCop(acumulado.alegra_valor_facturado)
+                )}
+              </td>
+              <td className="px-4 py-3 text-right text-neutralCustom-700">{formatoCop(acumulado.costo_servidor_cop)}</td>
+              <td
+                className={`px-4 py-3 text-right ${acumulado.ganancia >= 0 ? "text-brand-700" : "text-fiscal-danger"}`}
+              >
+                {formatoCop(acumulado.ganancia)}
+              </td>
+              <td className="px-4 py-3 text-xs font-normal text-neutralCustom-500 whitespace-nowrap">
+                {acumulado.meses_conciliados} de {acumulado.meses} conciliados
+              </td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

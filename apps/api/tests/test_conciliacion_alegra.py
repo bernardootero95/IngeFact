@@ -6,7 +6,13 @@ from fastapi import HTTPException
 from openpyxl import load_workbook
 
 from src.application import documentos_alegra
-from src.application.conciliacion_alegra_service import ConciliacionAlegraService, rango_mes, ultimos_meses
+from src.application.conciliacion_alegra_service import (
+    ConciliacionAlegraService,
+    acumular,
+    meses_del_anio,
+    rango_mes,
+    ultimos_meses,
+)
 from src.application.configuracion_service import ConfiguracionService
 from src.application.suscripcion_service import contar_documentos_alegra
 from src.core.precio_paquete import costo_alegra_mes
@@ -203,3 +209,43 @@ def test_costo_real_del_servidor_reemplaza_el_estimado_y_entra_en_la_ganancia(db
     assert resumen["costo_servidor_cop"] == 40000 and resumen["costo_servidor_es_real"] is True
     assert resumen["servidor_valor_facturado"] == 40000
     assert resumen["ganancia"] == sin_real["ganancia"] + sin_real["costo_servidor_cop"] - 40000
+
+
+def test_meses_del_anio_llegan_hasta_el_mes_actual():
+    hasta = datetime(2026, 3, 10, tzinfo=timezone.utc)
+    assert meses_del_anio(2026, hasta) == ["2026-01", "2026-02", "2026-03"]
+    assert len(meses_del_anio(2025, hasta)) == 12
+    assert meses_del_anio(2027, hasta) == []
+
+
+def test_acumulado_del_anio_suma_los_meses_y_solo_compara_los_conciliados(db_session):
+    _poblar(db_session)  # junio: 8 documentos; mayo: 1 factura
+    servicio = ConciliacionAlegraService(db_session)
+    servicio.guardar("2026-06", documentos_facturados=10, valor_facturado=None, costo_servidor=None, notas=None)
+
+    meses = servicio.historico_anual(2026)
+    acumulado = acumular(meses)
+
+    assert acumulado["documentos"] == sum(m["documentos"] for m in meses) == 9
+    assert acumulado["por_tipo"]["factura"] == 3
+    assert acumulado["ganancia"] == pytest.approx(sum(m["ganancia"] for m in meses))
+    # Solo junio tiene factura de Alegra: 10 facturados contra 8 registrados.
+    assert acumulado["meses_conciliados"] == 1
+    assert acumulado["alegra_documentos_facturados"] == 10
+    assert acumulado["diferencia_documentos"] == 2
+    assert acumulado["alegra_valor_facturado"] is None
+
+
+def test_acumulado_sin_meses():
+    acumulado = acumular([])
+    assert acumulado["documentos"] == 0 and acumulado["meses"] == 0
+    assert acumulado["diferencia_documentos"] is None
+
+
+def test_anios_disponibles_incluye_el_anio_de_una_factura_anterior_al_lanzamiento(db_session):
+    servicio = ConciliacionAlegraService(db_session)
+    servicio.guardar("2025-11", documentos_facturados=5, valor_facturado=None, costo_servidor=None, notas=None)
+
+    anios = servicio.anios_disponibles()
+
+    assert anios[0] == datetime.now().year and 2025 in anios and anios == sorted(anios, reverse=True)
