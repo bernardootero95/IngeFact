@@ -28,6 +28,8 @@ jobs:
 
       - run: npm run build --workspace=apps/user
 
+      - run: npm run build --workspace=apps/landing
+
   api-tests:
     runs-on: ubuntu-latest
     services:

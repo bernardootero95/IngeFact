@@ -46,6 +46,9 @@ Thumbs.db
 
 # Next.js (apps/landing)
 **/.next/
+apps/landing/out/
+# Releases del front en el servidor (~/ingefact/www, ver deploy/README.md)
+/www/
 **/next-env.d.ts
 *.tsbuildinfo
 # Material de marketing (local, no se versiona)
