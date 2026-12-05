@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     costo_servidor_usd: float = 8.0
     trm_usd_cop: float = 3200.0
     comision_paquetes_pct: float = 10.0
+    # Mes ("AAAA-MM") en que IngeFact salio a produccion: antes no se pagaba
+    # servidor, asi que el historico no estima ese costo en meses anteriores.
+    mes_lanzamiento: str = "2026-09"
 
     # Empresa que factura los paquetes vendidos si el admin no eligio otra en
     # Configuracion: la del titular del negocio.

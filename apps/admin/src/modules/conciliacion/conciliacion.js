@@ -61,24 +61,30 @@ export function variacion(actual, anterior) {
   return Math.round(((actual - anterior) / Math.abs(anterior)) * 100);
 }
 
+const esPesosValido = (texto) => texto === "" || Number(texto) >= 0;
+const MENSAJE_PESOS = "Escribe un valor en pesos, sin puntos ni signos.";
+
 /** Valida los campos del formulario de la factura de Alegra. Devuelve {campo: mensaje}. */
-export function validarFacturaAlegra({ documentos, valor, notas }) {
+export function validarFacturaAlegra({ documentos, valor, servidor, notas }) {
   const errores = {};
   const doc = String(documentos ?? "").trim();
-  const val = String(valor ?? "").trim();
   if (doc !== "" && !/^\d+$/.test(doc)) errores.documentos = "Escribe un número entero de documentos.";
-  if (val !== "" && !(Number(val) >= 0)) errores.valor = "Escribe un valor en pesos, sin puntos ni signos.";
+  if (!esPesosValido(String(valor ?? "").trim())) errores.valor = MENSAJE_PESOS;
+  if (!esPesosValido(String(servidor ?? "").trim())) errores.servidor = MENSAJE_PESOS;
   if ((notas ?? "").length > 1000) errores.notas = "Máximo 1000 caracteres.";
   return errores;
 }
 
 /** Cuerpo del PUT: vacio -> null. */
-export function payloadFacturaAlegra({ documentos, valor, notas }) {
-  const doc = String(documentos ?? "").trim();
-  const val = String(valor ?? "").trim();
+export function payloadFacturaAlegra({ documentos, valor, servidor, notas }) {
+  const numeroONulo = (v) => {
+    const texto = String(v ?? "").trim();
+    return texto === "" ? null : Number(texto);
+  };
   return {
-    documentos_facturados: doc === "" ? null : Number(doc),
-    valor_facturado: val === "" ? null : Number(val),
+    documentos_facturados: numeroONulo(documentos),
+    valor_facturado: numeroONulo(valor),
+    costo_servidor: numeroONulo(servidor),
     notas: (notas ?? "").trim() || null,
   };
 }

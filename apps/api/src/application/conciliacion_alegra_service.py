@@ -6,8 +6,10 @@ Alegra facturo de verdad (ConciliacionAlegra, escrito por el admin), y arma
 las finanzas del mes: paquetes vendidos, costo de Alegra, servidor,
 comision y ganancia.
 
-El costo del servidor y la comision usan la configuracion vigente (no se
-guarda su historial): en meses viejos son una aproximacion."""
+El costo del servidor es el que el admin escribe por mes; si no lo ha
+escrito, se estima con la configuracion vigente, y antes del lanzamiento de
+IngeFact (Settings.mes_lanzamiento) es 0: no habia servidor. La comision
+usa la configuracion vigente."""
 
 import io
 from datetime import datetime, timedelta
@@ -21,6 +23,7 @@ from src.application import documentos_alegra
 from src.application.configuracion_service import ConfiguracionService
 from src.application.exportacion_service import ExportacionService, Hoja
 from src.application.suscripcion_service import contar_documentos_aceptados
+from src.core.config import get_settings
 from src.core.precio_paquete import costo_alegra_mes
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA
 from src.domain.conciliacion_alegra import PATRON_MES
@@ -71,11 +74,12 @@ class ConciliacionAlegraService:
             "documentos": documentos_alegra.listar(self.db, inicio, fin),
         }
 
-    def guardar(self, mes: str, documentos_facturados, valor_facturado, notas) -> dict:
+    def guardar(self, mes: str, *, documentos_facturados, valor_facturado, costo_servidor, notas) -> dict:
         rango_mes(mes)
         registro = self.db.get(ConciliacionAlegra, mes) or ConciliacionAlegra(mes=mes)
         registro.documentos_facturados = documentos_facturados
         registro.valor_facturado = valor_facturado
+        registro.costo_servidor = costo_servidor
         registro.notas = notas
         self.db.add(registro)
         self.db.commit()
@@ -95,6 +99,8 @@ class ConciliacionAlegraService:
             ("Costo estimado de Alegra (COP)", resumen["costo_alegra_estimado"]),
             ("Valor facturado por Alegra (COP)", resumen["alegra_valor_facturado"]),
             ("Diferencia de valor (COP)", resumen["diferencia_valor"]),
+            ("Costo del servidor (COP)", resumen["costo_servidor_cop"]),
+            ("Costo del servidor es el real", "Sí" if resumen["costo_servidor_es_real"] else "No, estimado"),
         ]
         hojas = (
             Hoja(f"Resumen {mes}", ("Concepto", "Valor"), filas_resumen),
@@ -149,7 +155,13 @@ class ConciliacionAlegraService:
         alegra_valor = float(registro.valor_facturado) if registro and registro.valor_facturado is not None else None
         costo_estimado = costo_alegra_mes(documentos)
         costo_alegra = alegra_valor if alegra_valor is not None else costo_estimado
-        costo_servidor = config["costo_servidor_usd"] * config["trm_usd_cop"]
+        servidor_real = (
+            float(registro.costo_servidor) if registro and registro.costo_servidor is not None else None
+        )
+        servidor_estimado = (
+            config["costo_servidor_usd"] * config["trm_usd_cop"] if mes >= get_settings().mes_lanzamiento else 0.0
+        )
+        costo_servidor = servidor_real if servidor_real is not None else servidor_estimado
         comision = ingresos * config["comision_paquetes_pct"] / 100
 
         return {
@@ -163,6 +175,9 @@ class ConciliacionAlegraService:
             "costo_alegra": costo_alegra,
             "costo_alegra_es_real": alegra_valor is not None,
             "costo_servidor_cop": costo_servidor,
+            "costo_servidor_estimado": servidor_estimado,
+            "costo_servidor_es_real": servidor_real is not None,
+            "servidor_valor_facturado": servidor_real,
             "comision": comision,
             "ganancia": ingresos - costo_alegra - costo_servidor - comision,
             "alegra_documentos_facturados": alegra_documentos,

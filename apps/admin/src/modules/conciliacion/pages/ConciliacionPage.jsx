@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   descargarExcelConciliacion,
@@ -50,6 +50,7 @@ export default function ConciliacionPage() {
   const [detalle, setDetalle] = useState({ datos: null, loading: true, error: null });
   const [descargando, setDescargando] = useState(false);
   const [toast, setToast] = useState(null);
+  const contenidoRef = useRef(null);
 
   const cargarHistorico = useCallback(() => {
     setHistorico((h) => ({ ...h, loading: true, error: null }));
@@ -75,13 +76,21 @@ export default function ConciliacionPage() {
 
   const seleccionarMes = (nuevo) => {
     setSearchParams({ mes: nuevo });
-    document.getElementById("detalle-mes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Solo se desplaza el contenedor con scroll. scrollIntoView tambien movia
+    // el <main> (overflow-hidden) cuando el mes tenia poco contenido, y el
+    // footer quedaba subido tapando parte de la pagina.
+    const contenedor = contenidoRef.current;
+    const destino = document.getElementById("detalle-mes");
+    if (contenedor && destino) {
+      const top = destino.getBoundingClientRect().top - contenedor.getBoundingClientRect().top + contenedor.scrollTop - 16;
+      contenedor.scrollTo({ top, behavior: "smooth" });
+    }
   };
 
   const guardar = async (payload) => {
     const datos = await guardarConciliacion(mes, payload);
     setDetalle({ datos, loading: false, error: null });
-    setToast({ message: `Factura de Alegra de ${mesLargo(mes)} guardada.`, type: "success" });
+    setToast({ message: `Conciliación de ${mesLargo(mes)} guardada.`, type: "success" });
     cargarHistorico();
   };
 
@@ -116,7 +125,7 @@ export default function ConciliacionPage() {
           </div>
         </header>
 
-        <div className="p-4 md:p-8 space-y-6 flex-1 overflow-y-auto">
+        <div ref={contenidoRef} className="p-4 md:p-8 space-y-6 flex-1 overflow-y-auto">
           <Tarjeta
             titulo="Histórico mensual"
             descripcion="Escoge un mes para ver su detalle y anotar la factura de Alegra. Diferencia = Alegra − IngeFact."
@@ -200,8 +209,8 @@ export default function ConciliacionPage() {
                   </div>
                   <div className="lg:col-span-3">
                     <Tarjeta
-                      titulo="Factura de Alegra"
-                      descripcion="Escribe lo que dice la factura que te envió Alegra por este mes."
+                      titulo="Factura de Alegra y servidor"
+                      descripcion="Escribe lo que te cobró Alegra y lo que pagaste por el servidor este mes."
                     >
                       <FacturaAlegraForm key={datos.resumen.mes} resumen={datos.resumen} onGuardar={guardar} />
                     </Tarjeta>

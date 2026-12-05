@@ -40,9 +40,13 @@ def guardar(
     db: Session = Depends(get_db),
     _admin: CurrentAdmin = Depends(get_current_admin),
 ):
-    """Guarda lo que dice la factura de Alegra del mes."""
+    """Guarda lo que dice la factura de Alegra del mes y el costo real del servidor."""
     datos = ConciliacionAlegraService(db).guardar(
-        mes, payload.documentos_facturados, payload.valor_facturado, payload.notas
+        mes,
+        documentos_facturados=payload.documentos_facturados,
+        valor_facturado=payload.valor_facturado,
+        costo_servidor=payload.costo_servidor,
+        notas=payload.notas,
     )
     return {**datos, "nombres_tipo": NOMBRE_TIPO}
 

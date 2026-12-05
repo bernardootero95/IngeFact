@@ -26,6 +26,7 @@ export default function HistoricoTabla({ meses, seleccionado, onSeleccionar }) {
             <th scope="col" className="px-4 py-3 text-right font-semibold">Diferencia</th>
             <th scope="col" className="px-4 py-3 text-right font-semibold">Costo estimado</th>
             <th scope="col" className="px-4 py-3 text-right font-semibold">Valor Alegra</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">Servidor</th>
             <th scope="col" className="px-4 py-3 text-right font-semibold">Ganancia</th>
             <th scope="col" className="px-4 py-3 text-left font-semibold">Estado</th>
           </tr>
@@ -66,6 +67,12 @@ export default function HistoricoTabla({ meses, seleccionado, onSeleccionar }) {
                     <span className="text-neutralCustom-500">—</span>
                   ) : (
                     formatoCop(m.alegra_valor_facturado)
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right text-neutralCustom-700">
+                  {formatoCop(m.costo_servidor_cop)}
+                  {!m.costo_servidor_es_real && m.costo_servidor_cop > 0 && (
+                    <span className="block text-[11px] text-neutralCustom-500">estimado</span>
                   )}
                 </td>
                 <td className={`px-4 py-3 text-right font-medium ${m.ganancia >= 0 ? "text-brand-700" : "text-fiscal-danger"}`}>
