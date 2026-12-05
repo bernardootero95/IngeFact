@@ -40,8 +40,32 @@ class ResumenMesResponse(BaseModel):
     notas: str | None
 
 
+class AcumuladoResponse(BaseModel):
+    """Totales del periodo pedido. alegra_* y diferencia_* solo suman los
+    meses con la factura de Alegra escrita (None si no hay ninguno)."""
+
+    meses: int
+    meses_conciliados: int
+    documentos: int
+    por_tipo: dict[str, int]
+    documentos_cobrados_clientes: int
+    paquetes_vendidos: int
+    ingresos_paquetes: float
+    costo_alegra_estimado: float
+    costo_alegra: float
+    costo_servidor_cop: float
+    comision: float
+    ganancia: float
+    alegra_documentos_facturados: int | None
+    alegra_valor_facturado: float | None
+    diferencia_documentos: int | None
+    diferencia_valor: float | None
+
+
 class HistoricoResponse(BaseModel):
     meses: list[ResumenMesResponse]
+    acumulado: AcumuladoResponse
+    anios_disponibles: list[int]
     nombres_tipo: dict[str, str]
 
 

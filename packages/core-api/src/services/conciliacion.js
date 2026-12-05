@@ -2,9 +2,14 @@ import { apiRequest, apiRequestBlob } from "../apiClient.js";
 
 const BASE = "/api/v1/admin/conciliacion";
 
-/** Documentos emitidos, finanzas y lo facturado por Alegra de los ultimos `meses`. */
-export async function getHistoricoConciliacion(meses = 12) {
-  return apiRequest(`${BASE}/historico?meses=${encodeURIComponent(meses)}`);
+/**
+ * Documentos emitidos, finanzas y lo facturado por Alegra mes a mes, con el
+ * acumulado del periodo: los ultimos `meses`, o el anio `anio` (enero hasta
+ * el mes actual) si se pasa.
+ */
+export async function getHistoricoConciliacion(meses = 12, { anio } = {}) {
+  const query = anio ? `anio=${encodeURIComponent(anio)}` : `meses=${encodeURIComponent(meses)}`;
+  return apiRequest(`${BASE}/historico?${query}`);
 }
 
 /** Detalle de un mes "AAAA-MM": resumen, totales por empresa y cada documento. */

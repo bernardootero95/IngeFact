@@ -50,6 +50,50 @@ def ultimos_meses(cantidad: int, hasta: datetime | None = None) -> list[str]:
     return [f"{i // 12}-{i % 12 + 1:02d}" for i in range(indice - cantidad + 1, indice + 1)]
 
 
+def meses_del_anio(anio: int, hasta: datetime | None = None) -> list[str]:
+    """Meses del anio hasta el actual (un anio futuro no tiene ninguno)."""
+    ahora = (hasta or datetime.now(ZONA_HORARIA_COLOMBIA)).astimezone(ZONA_HORARIA_COLOMBIA)
+    ultimo = 12 if anio < ahora.year else ahora.month if anio == ahora.year else 0
+    return [f"{anio}-{numero:02d}" for numero in range(1, ultimo + 1)]
+
+
+# Campos del resumen mensual que se suman para el acumulado.
+_CAMPOS_SUMABLES = (
+    "documentos",
+    "documentos_cobrados_clientes",
+    "paquetes_vendidos",
+    "ingresos_paquetes",
+    "costo_alegra_estimado",
+    "costo_alegra",
+    "costo_servidor_cop",
+    "comision",
+    "ganancia",
+)
+
+
+def acumular(meses: list[dict]) -> dict:
+    """Totales de un periodo. Lo facturado por Alegra y sus diferencias solo
+    suman los meses donde ya se escribio la factura (meses_conciliados), para
+    no comparar contra meses pendientes."""
+    acumulado = {campo: sum(m[campo] for m in meses) for campo in _CAMPOS_SUMABLES}
+    tipos = meses[0]["por_tipo"].keys() if meses else documentos_alegra.TIPOS_DOCUMENTO_ALEGRA
+    acumulado["por_tipo"] = {t: sum(m["por_tipo"][t] for m in meses) for t in tipos}
+
+    con_documentos = [m for m in meses if m["alegra_documentos_facturados"] is not None]
+    con_valor = [m for m in meses if m["alegra_valor_facturado"] is not None]
+    acumulado["meses"] = len(meses)
+    acumulado["meses_conciliados"] = len(con_documentos)
+    acumulado["alegra_documentos_facturados"] = (
+        sum(m["alegra_documentos_facturados"] for m in con_documentos) if con_documentos else None
+    )
+    acumulado["diferencia_documentos"] = (
+        sum(m["diferencia_documentos"] for m in con_documentos) if con_documentos else None
+    )
+    acumulado["alegra_valor_facturado"] = sum(m["alegra_valor_facturado"] for m in con_valor) if con_valor else None
+    acumulado["diferencia_valor"] = sum(m["diferencia_valor"] for m in con_valor) if con_valor else None
+    return acumulado
+
+
 def _fecha_local(valor: datetime | None):
     # openpyxl no guarda datetimes con zona: se escribe la hora de Colombia.
     return valor.astimezone(ZONA_HORARIA_COLOMBIA).replace(tzinfo=None) if valor else None
@@ -60,9 +104,25 @@ class ConciliacionAlegraService:
         self.db = db
 
     def historico(self, meses: int) -> list[dict]:
+        return self._resumenes(ultimos_meses(meses))
+
+    def historico_anual(self, anio: int) -> list[dict]:
+        return self._resumenes(meses_del_anio(anio))
+
+    def anios_disponibles(self) -> list[int]:
+        """Desde el anio del lanzamiento (o el primer mes con factura de
+        Alegra escrita, si es anterior) hasta el actual, del mas nuevo al mas viejo."""
+        actual = datetime.now(ZONA_HORARIA_COLOMBIA).year
+        primero = int(get_settings().mes_lanzamiento[:4])
+        meses = list(self._conciliaciones())
+        if meses:
+            primero = min(primero, int(min(meses)[:4]))
+        return list(range(actual, min(primero, actual) - 1, -1))
+
+    def _resumenes(self, meses: list[str]) -> list[dict]:
         config = ConfiguracionService(self.db).obtener()
         registros = self._conciliaciones()
-        return [self._resumen(mes, config, registros.get(mes)) for mes in ultimos_meses(meses)]
+        return [self._resumen(mes, config, registros.get(mes)) for mes in meses]
 
     def detalle(self, mes: str) -> dict:
         inicio, fin = rango_mes(mes)

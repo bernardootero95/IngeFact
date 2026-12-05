@@ -10,12 +10,16 @@ import { Button, FormAlert, Skeleton, TableSkeleton, ToastAlert } from "@ingefac
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
 import HistoricoTabla from "../components/HistoricoTabla";
+import AcumuladoResumen from "../components/AcumuladoResumen";
 import FacturaAlegraForm from "../components/FacturaAlegraForm";
 import EmpresasTabla from "../components/EmpresasTabla";
 import DocumentosTabla from "../components/DocumentosTabla";
 import { esMesValido, formatoNumero, mesActualColombia, mesLargo } from "../conciliacion";
 
 const MESES_HISTORICO = 12;
+const ULTIMOS_12 = "12m";
+
+const esPeriodoValido = (p) => p === ULTIMOS_12 || /^\d{4}$/.test(p ?? "");
 
 function Tarjeta({ titulo, descripcion, accion, children, sinPadding = false }) {
   return (
@@ -45,8 +49,18 @@ export default function ConciliacionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const mesParam = searchParams.get("mes");
   const mes = esMesValido(mesParam) ? mesParam : mesActualColombia();
+  const periodoParam = searchParams.get("periodo");
+  const periodo = esPeriodoValido(periodoParam) ? periodoParam : ULTIMOS_12;
+  const etiquetaPeriodo = periodo === ULTIMOS_12 ? "Últimos 12 meses" : `Acumulado ${periodo}`;
 
-  const [historico, setHistorico] = useState({ meses: null, nombres: {}, loading: true, error: null });
+  const [historico, setHistorico] = useState({
+    meses: null,
+    acumulado: null,
+    anios: [],
+    nombres: {},
+    loading: true,
+    error: null,
+  });
   const [detalle, setDetalle] = useState({ datos: null, loading: true, error: null });
   const [descargando, setDescargando] = useState(false);
   const [toast, setToast] = useState(null);
@@ -54,10 +68,23 @@ export default function ConciliacionPage() {
 
   const cargarHistorico = useCallback(() => {
     setHistorico((h) => ({ ...h, loading: true, error: null }));
-    getHistoricoConciliacion(MESES_HISTORICO)
-      .then((data) => setHistorico({ meses: data.meses, nombres: data.nombres_tipo, loading: false, error: null }))
+    const opciones = periodo === ULTIMOS_12 ? {} : { anio: Number(periodo) };
+    getHistoricoConciliacion(MESES_HISTORICO, opciones)
+      .then((data) =>
+        setHistorico({
+          meses: data.meses,
+          acumulado: data.acumulado,
+          anios: data.anios_disponibles,
+          nombres: data.nombres_tipo,
+          loading: false,
+          error: null,
+        }),
+      )
       .catch((err) => setHistorico((h) => ({ ...h, loading: false, error: err.message })));
-  }, []);
+  }, [periodo]);
+
+  // Cambiar mes o periodo conserva el otro parametro de la URL.
+  const actualizarUrl = (cambios) => setSearchParams({ mes, periodo, ...cambios });
 
   const cargarDetalle = useCallback(() => {
     setDetalle((d) => ({ ...d, loading: true, error: null }));
@@ -75,7 +102,7 @@ export default function ConciliacionPage() {
   }, [cargarDetalle]);
 
   const seleccionarMes = (nuevo) => {
-    setSearchParams({ mes: nuevo });
+    actualizarUrl({ mes: nuevo });
     // Solo se desplaza el contenedor con scroll. scrollIntoView tambien movia
     // el <main> (overflow-hidden) cuando el mes tenia poco contenido, y el
     // footer quedaba subido tapando parte de la pagina.
@@ -130,15 +157,40 @@ export default function ConciliacionPage() {
             titulo="Histórico mensual"
             descripcion="Escoge un mes para ver su detalle y anotar la factura de Alegra. Diferencia = Alegra − IngeFact."
             sinPadding
+            accion={
+              <div>
+                <label htmlFor="selector-periodo" className="sr-only">Periodo</label>
+                <select
+                  id="selector-periodo"
+                  value={periodo}
+                  onChange={(e) => actualizarUrl({ periodo: e.target.value })}
+                  className="field"
+                >
+                  <option value={ULTIMOS_12}>Últimos 12 meses</option>
+                  {historico.anios.map((anio) => (
+                    <option key={anio} value={String(anio)}>Año {anio}</option>
+                  ))}
+                </select>
+              </div>
+            }
           >
             {historico.error ? (
               <div className="px-6 pb-6">
                 <FormAlert>No se pudo cargar el histórico: {historico.error}</FormAlert>
               </div>
-            ) : historico.loading && !historico.meses ? (
+            ) : historico.loading ? (
               <TableSkeleton rows={6} columns={6} label="Cargando histórico..." />
             ) : (
-              <HistoricoTabla meses={historico.meses ?? []} seleccionado={mes} onSeleccionar={seleccionarMes} />
+              <>
+                {historico.acumulado && <AcumuladoResumen acumulado={historico.acumulado} titulo={etiquetaPeriodo} />}
+                <HistoricoTabla
+                  meses={historico.meses ?? []}
+                  acumulado={historico.acumulado}
+                  etiquetaAcumulado={periodo === ULTIMOS_12 ? "Total 12 meses" : `Total ${periodo}`}
+                  seleccionado={mes}
+                  onSeleccionar={seleccionarMes}
+                />
+              </>
             )}
           </Tarjeta>
 
@@ -154,7 +206,7 @@ export default function ConciliacionPage() {
                 type="month"
                 value={mes}
                 max={mesActualColombia()}
-                onChange={(e) => esMesValido(e.target.value) && setSearchParams({ mes: e.target.value })}
+                onChange={(e) => esMesValido(e.target.value) && actualizarUrl({ mes: e.target.value })}
                 className="field"
               />
               <Button onClick={descargar} disabled={descargando || !datos}>

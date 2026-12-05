@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
-from src.application.conciliacion_alegra_service import ConciliacionAlegraService
+from src.application.conciliacion_alegra_service import ConciliacionAlegraService, acumular
 from src.application.documentos_alegra import NOMBRE_TIPO
 from src.core.dependencies import CurrentAdmin, get_current_admin
 from src.domain.conciliacion_alegra import (
@@ -20,11 +20,21 @@ MEDIA_TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 @router.get("/historico", response_model=HistoricoResponse)
 def historico(
     meses: int = Query(default=12, ge=1, le=MAX_MESES_HISTORICO),
+    anio: int | None = Query(default=None, ge=2000, le=2100),
     db: Session = Depends(get_db),
     _admin: CurrentAdmin = Depends(get_current_admin),
 ):
-    """Documentos emitidos, finanzas y lo cobrado por Alegra, mes a mes."""
-    return {"meses": ConciliacionAlegraService(db).historico(meses), "nombres_tipo": NOMBRE_TIPO}
+    """Documentos emitidos, finanzas y lo cobrado por Alegra, mes a mes, con
+    el acumulado del periodo. Con `anio` devuelve ese anio (enero hasta el
+    mes actual); si no, los ultimos `meses` meses."""
+    servicio = ConciliacionAlegraService(db)
+    resumenes = servicio.historico_anual(anio) if anio is not None else servicio.historico(meses)
+    return {
+        "meses": resumenes,
+        "acumulado": acumular(resumenes),
+        "anios_disponibles": servicio.anios_disponibles(),
+        "nombres_tipo": NOMBRE_TIPO,
+    }
 
 
 @router.get("/{mes}", response_model=DetalleMesResponse)
