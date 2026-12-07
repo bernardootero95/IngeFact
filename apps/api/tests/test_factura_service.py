@@ -5,6 +5,8 @@ from fastapi import HTTPException
 
 import base64
 
+import httpx
+
 from src.application.factura_service import FacturaService, notificar_factura_aceptada
 from src.core.alegra_client import AlegraApiError, AlegraTransientError
 from src.domain.factura import ActualizarFacturaRequest, CrearFacturaRequest, LineaFacturaRequest
@@ -807,6 +809,45 @@ def test_notificar_factura_aceptada_envia_correo_con_qr_y_xml_adjunto(db_session
     assert set(adjuntos_por_nombre) == {"SETP1.png", "SETP1.pdf", "SETP1.xml"}
     assert base64.b64decode(adjuntos_por_nombre["SETP1.xml"]["content"]) == _XML_CON_FIRMA
     assert adjuntos_por_nombre["SETP1.png"]["content_id"] == "qr-code"
+
+
+class _FakeAlegraSoloUnaDescarga(_FakeAlegraClient):
+    """La segunda descarga del XML falla como en Sentry INGEFACT-API-2
+    (2026-12-07): el correo no debe depender de bajarlo otra vez."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.descargas = 0
+
+    def fetch_raw(self, url: str) -> bytes:
+        self.descargas += 1
+        if self.descargas > 1:
+            raise httpx.ReadTimeout("la segunda descarga se quedo colgada")
+        return super().fetch_raw(url)
+
+
+def test_notificar_factura_aceptada_descarga_el_xml_una_sola_vez(db_session, fake_email_client):
+    empresa = _crear_empresa(db_session)
+    cliente = _crear_cliente(db_session, empresa.id)
+    producto = _crear_producto(db_session, empresa.id)
+    _crear_resolucion(db_session, empresa.id)
+    _crear_suscripcion(db_session, empresa.id)
+    respuesta = {
+        "invoice": {"id": "inv-1", "cufe": "cufe-123", "fullNumber": "SETP1", "legalStatus": "ACCEPTED"},
+        "files": {"xml": "https://s3.example.com/factura.xml"},
+    }
+    service = FacturaService(db_session, alegra_client=_FakeAlegraClient(response=respuesta))
+    factura = service.crear_borrador(empresa.id, _payload(cliente.id, producto.id))
+    enviada = service.enviar(empresa.id, factura.id, forma_pago="1", metodo_pago="10")
+    assert enviada.firma_digital is None  # sin XML en el fake: el correo automatico no salio
+
+    fake = _FakeAlegraSoloUnaDescarga(response=respuesta, raw_response=_XML_CON_FIRMA)
+    notificar_factura_aceptada(db_session, enviada, fake, fake_email_client)
+
+    assert fake.descargas == 1
+    assert len(fake_email_client.sent) == 1
+    db_session.refresh(enviada)
+    assert enviada.firma_digital
 
 
 class _FakeAlegraGetInvoiceFallaPrimero(_FakeAlegraClient):

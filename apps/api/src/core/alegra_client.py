@@ -1,6 +1,14 @@
+import time
+
 import httpx
 
 from src.core.config import get_settings
+
+# Descarga del XML firmado (URL S3 de `files.xml`): 3 intentos de hasta 15 s
+# con esperas de 1 y 2 s entre ellos -- peor caso ~48 s, igual de acotado que
+# las dos descargas de 30 s que se hacian antes para un mismo correo.
+TIMEOUT_DESCARGA_XML = 15
+ESPERAS_DESCARGA_XML: tuple[float, ...] = (1.0, 2.0)
 
 
 class AlegraApiError(Exception):
@@ -136,8 +144,26 @@ class AlegraClient:
     def fetch_raw(url: str) -> bytes:
         """GET plano a una URL fuera de la API de Alegra (ej. la URL S3
         firmada de `files.xml`) -- sin base_url ni headers de auth, la URL
-        ya trae su propia firma en la query string."""
-        resp = httpx.get(url, timeout=30)
+        ya trae su propia firma en la query string.
+
+        Reintenta ante fallas de red (timeout, conexion) o un 5xx: visto en
+        produccion (Sentry INGEFACT-API-2, 2026-12-07) que una descarga del
+        XML se quedaba colgada 30 s y el correo de la factura no salia. Un 4xx
+        (p.ej. la URL firmada ya vencio) se propaga de inmediato."""
+        for espera in ESPERAS_DESCARGA_XML:
+            try:
+                return AlegraClient._descargar(url)
+            except httpx.TransportError:
+                pass
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code < 500:
+                    raise
+            time.sleep(espera)
+        return AlegraClient._descargar(url)
+
+    @staticmethod
+    def _descargar(url: str) -> bytes:
+        resp = httpx.get(url, timeout=TIMEOUT_DESCARGA_XML)
         resp.raise_for_status()
         return resp.content
 

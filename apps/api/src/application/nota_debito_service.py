@@ -1,15 +1,14 @@
 import logging
 import uuid
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from src.application.envio_exclusivo import envio_exclusivo
+from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.factura_service import _construir_customer_alegra, _construir_pago
 from src.application.habilitacion_dian_service import HabilitacionDianService
@@ -26,7 +25,6 @@ from src.core.email_client import EmailClient
 from src.core.alegra_errors import map_alegra_error
 from src.core.calculo_linea import base_gravable_iva, calcular_linea, excluido_proporcional
 from src.core.nota_debito_pdf import generar_representacion_pdf_nota_debito
-from src.core.xml_utils import extraer_firma_digital
 from src.domain.nota_debito import ActualizarNotaDebitoRequest, CrearNotaDebitoRequest, LineaNotaDebitoRequest
 from src.infrastructure.db.models import ConsecutivoNota, Empresa, Factura, NotaDebito, NotaDebitoLinea
 
@@ -81,45 +79,40 @@ class NotaDebitoService:
     def obtener_url_xml(self, empresa_id: uuid.UUID, nota_id: uuid.UUID) -> str:
         nota = self.obtener(empresa_id, nota_id)
         if not nota.alegra_debit_note_id:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Esta nota débito todavía no fue enviada a la DIAN.")
+            raise HTTPException(status.HTTP_409_CONFLICT, "Esta nota dÃ©bito todavÃ­a no fue enviada a la DIAN.")
         try:
             respuesta = self._alegra_client.get_debit_note(nota.alegra_debit_note_id)
         except AlegraApiError as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, map_alegra_error(exc.status_code, exc.body))
         url = (respuesta.get("files") or {}).get("xml")
         if not url:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML de este documento todavía no está disponible. Intenta de nuevo en unos minutos.")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML de este documento todavÃ­a no estÃ¡ disponible. Intenta de nuevo en unos minutos.")
         return url
 
-    def obtener_firma_digital(self, empresa_id: uuid.UUID, nota_id: uuid.UUID) -> str:
+    def obtener_firma_digital(
+        self, empresa_id: uuid.UUID, nota_id: uuid.UUID, xml_bytes: bytes | None = None
+    ) -> str:
+        """Ver application/firma_digital.py."""
         nota = self.obtener(empresa_id, nota_id)
-        if nota.firma_digital:
-            return nota.firma_digital
+        return obtener_firma_cacheada(
+            self.db,
+            nota,
+            lambda: self._alegra_client.fetch_raw(self.obtener_url_xml(empresa_id, nota_id)),
+            xml_bytes,
+        )
 
-        url = self.obtener_url_xml(empresa_id, nota_id)
-        try:
-            xml_bytes = self._alegra_client.fetch_raw(url)
-            firma = extraer_firma_digital(xml_bytes)
-        except (httpx.HTTPError, ET.ParseError) as exc:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "No se pudo obtener la firma digital del XML.") from exc
-
-        if not firma:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML no contiene una firma digital.")
-
-        nota.firma_digital = firma
-        self.db.add(nota)
-        self.db.commit()
-        return firma
-
-    def generar_pdf_representacion(self, empresa_id: uuid.UUID, nota_id: uuid.UUID) -> bytes:
+    def generar_pdf_representacion(
+        self, empresa_id: uuid.UUID, nota_id: uuid.UUID, xml_bytes: bytes | None = None
+    ) -> bytes:
         """PDF real de la representacion grafica -- solo tiene sentido para
-        una nota ya aceptada (CUDE/QR/firma real)."""
+        una nota ya aceptada (CUDE/QR/firma real). `xml_bytes`: ver
+        obtener_firma_digital."""
         nota = self.obtener(empresa_id, nota_id)
         if not nota.cude:
             raise HTTPException(
                 status.HTTP_409_CONFLICT, "Solo se puede generar el PDF de una nota ya aceptada por la DIAN."
             )
-        firma_digital = self.obtener_firma_digital(empresa_id, nota_id)
+        firma_digital = self.obtener_firma_digital(empresa_id, nota_id, xml_bytes=xml_bytes)
         return generar_representacion_pdf_nota_debito(self.db, nota, firma_digital)
 
     def enviar_por_correo(
@@ -311,7 +304,7 @@ class NotaDebitoService:
         factura = self._obtener_factura_aceptada(empresa_id, nota.factura_id)
         empresa = self.db.get(Empresa, empresa_id)
         if not empresa or not empresa.id_alegra:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavía no está habilitada para emitir documentos electrónicos. Escríbenos para activarla.")
+            raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavÃ­a no estÃ¡ habilitada para emitir documentos electrÃ³nicos. EscrÃ­benos para activarla.")
         HabilitacionDianService(self.db, self._alegra_client).verificar_habilitada(empresa_id, "facturacion")
         verificar_cupo_disponible(self.db, empresa_id)
 
