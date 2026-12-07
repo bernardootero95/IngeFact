@@ -1,14 +1,13 @@
 import logging
 import uuid
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from src.application.envio_exclusivo import envio_exclusivo
+from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.resolucion_documento_soporte_service import ResolucionDocumentoSoporteService
 from src.application.suscripcion_service import revisar_alerta_cuota_sin_romper, verificar_cupo_disponible
@@ -25,7 +24,6 @@ from src.application.correo_documento import (
 from src.core.email_client import EmailClient
 from src.core.email_templates import plantilla_documento_soporte_proveedor
 from src.core.representacion_pdf_common import formatear_cop
-from src.core.xml_utils import extraer_firma_digital
 from src.domain.documento_soporte import CrearDocumentoSoporteRequest, LineaDocumentoSoporteRequest
 from src.infrastructure.db.models import (
     DocumentoSoporte,
@@ -320,7 +318,7 @@ class DocumentoSoporteService:
         documento = self._obtener_editable(empresa_id, documento_id)
         empresa = self.db.get(Empresa, empresa_id)
         if not empresa or not empresa.id_alegra:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavía no está habilitada para emitir documentos electrónicos. Escríbenos para activarla.")
+            raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavÃ­a no estÃ¡ habilitada para emitir documentos electrÃ³nicos. EscrÃ­benos para activarla.")
 
         validar_proveedor_para_documento_soporte(documento.proveedor)
         verificar_cupo_disponible(self.db, empresa_id)
@@ -345,7 +343,7 @@ class DocumentoSoporteService:
         except AlegraTransientError as exc:
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY,
-                "El servicio de facturación electrónica no está respondiendo en este momento. Intenta de nuevo en unos minutos.",
+                "El servicio de facturaciÃ³n electrÃ³nica no estÃ¡ respondiendo en este momento. Intenta de nuevo en unos minutos.",
             ) from exc
 
         self._aplicar_respuesta_envio(documento, resolucion, consecutivo, forma_pago, metodo_pago, respuesta)
@@ -366,7 +364,7 @@ class DocumentoSoporteService:
         documento = self.obtener(empresa_id, documento_id)
         if not documento.alegra_support_document_id:
             raise HTTPException(
-                status.HTTP_409_CONFLICT, "Este documento soporte todavía no fue enviado a la DIAN."
+                status.HTTP_409_CONFLICT, "Este documento soporte todavÃ­a no fue enviado a la DIAN."
             )
         try:
             respuesta = self._alegra_client.get_support_document(documento.alegra_support_document_id)
@@ -374,28 +372,20 @@ class DocumentoSoporteService:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, map_alegra_error(exc.status_code, exc.body)) from exc
         url = (respuesta.get("files") or {}).get("xml")
         if not url:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML de este documento todavía no está disponible. Intenta de nuevo en unos minutos.")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML de este documento todavÃ­a no estÃ¡ disponible. Intenta de nuevo en unos minutos.")
         return url
 
-    def obtener_firma_digital(self, empresa_id: uuid.UUID, documento_id: uuid.UUID) -> str:
+    def obtener_firma_digital(
+        self, empresa_id: uuid.UUID, documento_id: uuid.UUID, xml_bytes: bytes | None = None
+    ) -> str:
+        """Ver application/firma_digital.py."""
         documento = self.obtener(empresa_id, documento_id)
-        if documento.firma_digital:
-            return documento.firma_digital
-
-        url = self.obtener_url_xml(empresa_id, documento_id)
-        try:
-            xml_bytes = self._alegra_client.fetch_raw(url)
-            firma = extraer_firma_digital(xml_bytes)
-        except (httpx.HTTPError, ET.ParseError) as exc:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "No se pudo obtener la firma digital del XML.") from exc
-
-        if not firma:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML no contiene una firma digital.")
-
-        documento.firma_digital = firma
-        self.db.add(documento)
-        self.db.commit()
-        return firma
+        return obtener_firma_cacheada(
+            self.db,
+            documento,
+            lambda: self._alegra_client.fetch_raw(self.obtener_url_xml(empresa_id, documento_id)),
+            xml_bytes,
+        )
 
     def generar_pdf_representacion(self, empresa_id: uuid.UUID, documento_id: uuid.UUID) -> bytes:
         """PDF real de la representacion grafica -- solo tiene sentido para un
@@ -526,7 +516,7 @@ def _enviar_correo_documento_soporte(
     servicio = DocumentoSoporteService(db, alegra_client)
     url_xml = servicio.obtener_url_xml(documento.empresa_id, documento.id)
     xml_bytes = servicio._alegra_client.fetch_raw(url_xml)
-    firma_digital = servicio.obtener_firma_digital(documento.empresa_id, documento.id)
+    firma_digital = servicio.obtener_firma_digital(documento.empresa_id, documento.id, xml_bytes=xml_bytes)
     pdf_bytes = generar_representacion_pdf_documento_soporte(db, documento, firma_digital)
 
     empresa = db.get(Empresa, documento.empresa_id)

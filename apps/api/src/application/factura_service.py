@@ -1,15 +1,14 @@
 import logging
 import uuid
-import xml.etree.ElementTree as ET
 from datetime import date as date_cls
 from datetime import datetime, timezone
 
-import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from src.application.envio_exclusivo import envio_exclusivo
+from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.resolucion_dian_service import ResolucionDianService
 from src.application.habilitacion_dian_service import HabilitacionDianService
@@ -29,7 +28,6 @@ from src.core.email_client import EmailClient
 from src.core.email_templates import plantilla_factura_cliente
 from src.core.factura_pdf import generar_representacion_pdf
 from src.core.nit import dv_para_customer_alegra
-from src.core.xml_utils import extraer_firma_digital
 from src.domain.factura import FORMA_PAGO_CREDITO, ActualizarFacturaRequest, CrearFacturaRequest, LineaFacturaRequest
 from src.infrastructure.db.models import Cliente, Empresa, Factura, FacturaLinea, Producto
 
@@ -133,29 +131,18 @@ class FacturaService:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML de este documento todavía no está disponible. Intenta de nuevo en unos minutos.")
         return url
 
-    def obtener_firma_digital(self, empresa_id: uuid.UUID, factura_id: uuid.UUID) -> str:
-        """La firma (ds:SignatureValue) es inmutable una vez emitido el
-        documento -- a diferencia de la URL del XML (temporal), se cachea en
-        la factura la primera vez que se pide para no volver a descargar y
-        parsear el XML en cada visita a la representacion grafica."""
+    def obtener_firma_digital(
+        self, empresa_id: uuid.UUID, factura_id: uuid.UUID, xml_bytes: bytes | None = None
+    ) -> str:
+        """Cacheada en la factura, ver application/firma_digital.py.
+        `xml_bytes`: el XML ya descargado (correo), para no bajarlo dos veces."""
         factura = self.obtener(empresa_id, factura_id)
-        if factura.firma_digital:
-            return factura.firma_digital
-
-        url = self.obtener_url_xml(empresa_id, factura_id)
-        try:
-            xml_bytes = self._alegra_client.fetch_raw(url)
-            firma = extraer_firma_digital(xml_bytes)
-        except (httpx.HTTPError, ET.ParseError) as exc:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "No se pudo obtener la firma digital del XML.") from exc
-
-        if not firma:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "El XML no contiene una firma digital.")
-
-        factura.firma_digital = firma
-        self.db.add(factura)
-        self.db.commit()
-        return firma
+        return obtener_firma_cacheada(
+            self.db,
+            factura,
+            lambda: self._alegra_client.fetch_raw(self.obtener_url_xml(empresa_id, factura_id)),
+            xml_bytes,
+        )
 
     def generar_pdf_representacion(self, empresa_id: uuid.UUID, factura_id: uuid.UUID) -> bytes:
         """PDF real de la representacion grafica (mismo generador que arma
@@ -561,7 +548,7 @@ def _enviar_correo_factura(
     servicio = FacturaService(db, alegra_client)
     url_xml = servicio.obtener_url_xml(factura.empresa_id, factura.id, recien_emitida=recien_emitida)
     xml_bytes = servicio._alegra_client.fetch_raw(url_xml)
-    firma_digital = servicio.obtener_firma_digital(factura.empresa_id, factura.id)
+    firma_digital = servicio.obtener_firma_digital(factura.empresa_id, factura.id, xml_bytes=xml_bytes)
     pdf_bytes = generar_representacion_pdf(db, factura, firma_digital)
 
     empresa = db.get(Empresa, factura.empresa_id)

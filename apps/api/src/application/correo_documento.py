@@ -120,7 +120,7 @@ def enviar_nota_por_correo(
     generar_pdf_representacion). Deja propagar cualquier error."""
     url_xml = servicio.obtener_url_xml(nota.empresa_id, nota.id)
     xml_bytes = servicio._alegra_client.fetch_raw(url_xml)
-    pdf_bytes = servicio.generar_pdf_representacion(nota.empresa_id, nota.id)
+    pdf_bytes = servicio.generar_pdf_representacion(nota.empresa_id, nota.id, xml_bytes=xml_bytes)
 
     empresa = servicio.db.get(Empresa, nota.empresa_id)
     fecha_mostrar = fecha_documento_colombia(nota.fecha_envio, nota.fecha)
