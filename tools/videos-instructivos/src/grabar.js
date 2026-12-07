@@ -32,7 +32,7 @@ async function cargarGuiones(slugs) {
 }
 
 async function grabarGuion(browser, guion) {
-  const mock = crearMockApi(rutasDemo());
+  const mock = crearMockApi(rutasDemo(guion.opciones));
   const context = await browser.newContext({
     viewport: TAMANO,
     locale: "es-CO",
@@ -51,11 +51,14 @@ async function grabarGuion(browser, guion) {
   await page.waitForFunction(() => window.__video);
   await d.tarjeta(guion.titulo, guion.detalle);
   const inicio = (Date.now() - t0) / 1000 - 0.3;
-  await page.getByLabel(/correo/i).fill(USUARIO_DEMO.email);
-  await page.locator("#login-password").fill("demo-demo");
-  await page.getByRole("button", { name: /ingresar|iniciar/i }).click();
-  await page.waitForURL(/\/dashboard/);
-  if (guion.inicio && guion.inicio !== "/dashboard") {
+  // `sinLogin`: el guion muestra el login (p. ej. el del primer ingreso).
+  if (!guion.sinLogin) {
+    await page.getByLabel(/correo/i).fill(USUARIO_DEMO.email);
+    await page.locator("#login-password").fill("demo-demo");
+    await page.getByRole("button", { name: /ingresar|iniciar/i }).click();
+    await page.waitForURL(/\/dashboard/);
+  }
+  if (!guion.sinLogin && guion.inicio && guion.inicio !== "/dashboard") {
     await page.evaluate((ruta) => {
       history.pushState({}, "", ruta);
       dispatchEvent(new PopStateEvent("popstate"));

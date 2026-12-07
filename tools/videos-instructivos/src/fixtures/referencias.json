@@ -1,4 +1,138 @@
 {
+ "tipos_identificacion": [
+  {
+   "id": "66c9b8c2-87ad-4018-addd-e4f3457cbe3d",
+   "code": "11",
+   "value": "Registro civil",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955039Z"
+  },
+  {
+   "id": "bc3efa90-5072-42e0-8206-242c8fcf4e49",
+   "code": "12",
+   "value": "Tarjeta de identidad",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955046Z"
+  },
+  {
+   "id": "9cca21e8-1e74-4f2a-9b63-ae4aaceea96f",
+   "code": "13",
+   "value": "Cédula de ciudadanía",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955048Z"
+  },
+  {
+   "id": "c7da3983-beb0-42f7-97d9-8e3bde47d162",
+   "code": "21",
+   "value": "Tarjeta de extranjería",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955049Z"
+  },
+  {
+   "id": "ca509c1c-35a0-4b02-89bc-d76c4bd7c893",
+   "code": "22",
+   "value": "Cédula de extranjería",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955051Z"
+  },
+  {
+   "id": "bc64344d-dad8-479d-bd07-a249cbb12045",
+   "code": "31",
+   "value": "NIT",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955053Z"
+  },
+  {
+   "id": "e5678321-909f-491a-9bc8-fc9f699f0e7e",
+   "code": "41",
+   "value": "Pasaporte",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955054Z"
+  },
+  {
+   "id": "2e7ff049-9243-4b8d-8b19-57029ee0a8da",
+   "code": "42",
+   "value": "Documento de identificación extranjero",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955056Z"
+  },
+  {
+   "id": "9fef8fed-0118-443e-85af-5dfdf4a87a0f",
+   "code": "47",
+   "value": "PEP (Permiso especial de permanencia)",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955057Z"
+  },
+  {
+   "id": "f3a1b861-a99b-4951-b03a-554fd34eab7b",
+   "code": "48",
+   "value": "PPT (Permiso protección temporal)",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955148Z"
+  },
+  {
+   "id": "a0492452-0d43-4640-927d-82cf0d43c7d9",
+   "code": "50",
+   "value": "NIT de otro país",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955157Z"
+  },
+  {
+   "id": "8af418e0-dad5-436d-9da2-befce0093aee",
+   "code": "91",
+   "value": "NUIP",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:44.955161Z"
+  }
+ ],
  "formas_pago": [
   {
    "id": "91141113-66a0-4083-a400-b89888854d13",
@@ -881,443 +1015,6 @@
    "value_nade": null,
    "percentage": null,
    "actualizado": "2026-08-31T05:02:39.957284Z"
-  }
- ],
- "tipos_identificacion": [
-  {
-   "id": "66c9b8c2-87ad-4018-addd-e4f3457cbe3d",
-   "code": "11",
-   "value": "Registro civil",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955039Z"
-  },
-  {
-   "id": "bc3efa90-5072-42e0-8206-242c8fcf4e49",
-   "code": "12",
-   "value": "Tarjeta de identidad",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955046Z"
-  },
-  {
-   "id": "9cca21e8-1e74-4f2a-9b63-ae4aaceea96f",
-   "code": "13",
-   "value": "Cédula de ciudadanía",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955048Z"
-  },
-  {
-   "id": "c7da3983-beb0-42f7-97d9-8e3bde47d162",
-   "code": "21",
-   "value": "Tarjeta de extranjería",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955049Z"
-  },
-  {
-   "id": "ca509c1c-35a0-4b02-89bc-d76c4bd7c893",
-   "code": "22",
-   "value": "Cédula de extranjería",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955051Z"
-  },
-  {
-   "id": "bc64344d-dad8-479d-bd07-a249cbb12045",
-   "code": "31",
-   "value": "NIT",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955053Z"
-  },
-  {
-   "id": "e5678321-909f-491a-9bc8-fc9f699f0e7e",
-   "code": "41",
-   "value": "Pasaporte",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955054Z"
-  },
-  {
-   "id": "2e7ff049-9243-4b8d-8b19-57029ee0a8da",
-   "code": "42",
-   "value": "Documento de identificación extranjero",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955056Z"
-  },
-  {
-   "id": "9fef8fed-0118-443e-85af-5dfdf4a87a0f",
-   "code": "47",
-   "value": "PEP (Permiso especial de permanencia)",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955057Z"
-  },
-  {
-   "id": "f3a1b861-a99b-4951-b03a-554fd34eab7b",
-   "code": "48",
-   "value": "PPT (Permiso protección temporal)",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955148Z"
-  },
-  {
-   "id": "a0492452-0d43-4640-927d-82cf0d43c7d9",
-   "code": "50",
-   "value": "NIT de otro país",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955157Z"
-  },
-  {
-   "id": "8af418e0-dad5-436d-9da2-befce0093aee",
-   "code": "91",
-   "value": "NUIP",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:44.955161Z"
-  }
- ],
- "tipos_organizacion": [
-  {
-   "id": "760f48d7-7e73-48cd-958b-794f20a12614",
-   "code": "1",
-   "value": "Persona Jurídica y asimiladas",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:41.289342Z"
-  },
-  {
-   "id": "636ce546-3cc0-404e-9027-7f0fc1c3a40b",
-   "code": "2",
-   "value": "Persona Natural y asimiladas",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:41.289349Z"
-  }
- ],
- "responsabilidades_fiscales": [
-  {
-   "id": "32ec6493-d7b2-4b45-8355-0dbe72882c9c",
-   "code": "O-13",
-   "value": "Gran contribuyente",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:42.511225Z"
-  },
-  {
-   "id": "e199b231-45b2-421d-9a56-7329023a3d7f",
-   "code": "O-15",
-   "value": "Autorretenedor",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:42.511230Z"
-  },
-  {
-   "id": "7158773c-6b99-4cda-bd72-20b6242b77c3",
-   "code": "O-23",
-   "value": "Agente de retención IVA",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:42.511231Z"
-  },
-  {
-   "id": "a6a44f0c-3b42-4f27-af1b-e04101f5b848",
-   "code": "O-47",
-   "value": "Régimen simple de tributación",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:42.511232Z"
-  },
-  {
-   "id": "cecf552b-8ef9-49ce-ad37-8ec8885510ea",
-   "code": "R-99-PN",
-   "value": "No aplica – Otros *",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:42.511233Z"
-  }
- ],
- "tributos": [
-  {
-   "id": "0f263431-bfbc-4928-8aed-095fa91248aa",
-   "code": "01",
-   "value": "IVA",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782199Z"
-  },
-  {
-   "id": "69da8ba2-1cdd-4e4c-bcae-d142347d552b",
-   "code": "02",
-   "value": "IC",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782207Z"
-  },
-  {
-   "id": "1d565ca1-419d-45c2-868b-41a895a725ea",
-   "code": "03",
-   "value": "ICA",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782209Z"
-  },
-  {
-   "id": "d5e41a11-9d7c-480f-b10b-4c1924cb1692",
-   "code": "04",
-   "value": "INC",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782211Z"
-  },
-  {
-   "id": "592f0d4f-1223-4dd1-8804-49cdbe59492f",
-   "code": "08",
-   "value": "IC Porcentual",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782212Z"
-  },
-  {
-   "id": "595aaea7-5289-4945-b1ad-e243421dff26",
-   "code": "20",
-   "value": "FtoHorticultura",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782214Z"
-  },
-  {
-   "id": "708da146-c64b-4396-b6b2-427dca55a038",
-   "code": "21",
-   "value": "Timbre",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782216Z"
-  },
-  {
-   "id": "07429f6e-3323-4c0e-9e5a-88266b8219b4",
-   "code": "22",
-   "value": "INC Bolsas",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782218Z"
-  },
-  {
-   "id": "60810c64-513d-40c4-a424-96daa6a480ea",
-   "code": "23",
-   "value": "INCarbono",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782219Z"
-  },
-  {
-   "id": "dc2ab5d1-66c0-4ecd-b684-d33916d408d7",
-   "code": "24",
-   "value": "INCombustibles",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782221Z"
-  },
-  {
-   "id": "6e4ce63d-f556-4e6c-aa19-befecd796a8b",
-   "code": "25",
-   "value": "Sobretasa Combustibles",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782223Z"
-  },
-  {
-   "id": "a56d7924-5cd1-449b-8d3c-9e24a9f829ac",
-   "code": "26",
-   "value": "Sordicom",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782224Z"
-  },
-  {
-   "id": "5d01a6fd-c540-488f-8557-16a7b9ce6700",
-   "code": "30",
-   "value": "IC Datos",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782226Z"
-  },
-  {
-   "id": "769dd1d9-68b5-45ec-bff6-b435cc3a7032",
-   "code": "32",
-   "value": "ICL",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782227Z"
-  },
-  {
-   "id": "effb4554-a400-4cfe-b41e-0a1e4d55e6f1",
-   "code": "33",
-   "value": "INPP",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782229Z"
-  },
-  {
-   "id": "6e990328-b6e8-443e-81c2-2fe7b568a5df",
-   "code": "34",
-   "value": "IBUA",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782231Z"
-  },
-  {
-   "id": "ca3146a3-765d-4e4e-9828-239b4cd4f99a",
-   "code": "35",
-   "value": "ICUI",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782232Z"
-  },
-  {
-   "id": "d1b2f786-b9b5-40ef-bc79-0f5f81c3dd11",
-   "code": "36",
-   "value": "ADV",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782234Z"
-  },
-  {
-   "id": "4a5d273d-e896-4df4-a05a-5650e4b1e4a0",
-   "code": "99",
-   "value": "Tributo Curl Editado",
-   "estado": "inactivo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:01:54.341862Z"
-  },
-  {
-   "id": "171249d8-e58d-48c2-9cc9-7ffe7c4d6518",
-   "code": "ZZ",
-   "value": "Nombre de la figura tributaria",
-   "estado": "activo",
-   "department_code": null,
-   "department_value": null,
-   "value_nade": null,
-   "percentage": null,
-   "actualizado": "2026-08-31T05:02:43.782236Z"
   }
  ],
  "departamentos": [
@@ -14051,6 +13748,309 @@
    "actualizado": "2026-08-31T05:22:41.208592Z"
   }
  ],
+ "tipos_organizacion": [
+  {
+   "id": "760f48d7-7e73-48cd-958b-794f20a12614",
+   "code": "1",
+   "value": "Persona Jurídica y asimiladas",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:41.289342Z"
+  },
+  {
+   "id": "636ce546-3cc0-404e-9027-7f0fc1c3a40b",
+   "code": "2",
+   "value": "Persona Natural y asimiladas",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:41.289349Z"
+  }
+ ],
+ "responsabilidades_fiscales": [
+  {
+   "id": "32ec6493-d7b2-4b45-8355-0dbe72882c9c",
+   "code": "O-13",
+   "value": "Gran contribuyente",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:42.511225Z"
+  },
+  {
+   "id": "e199b231-45b2-421d-9a56-7329023a3d7f",
+   "code": "O-15",
+   "value": "Autorretenedor",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:42.511230Z"
+  },
+  {
+   "id": "7158773c-6b99-4cda-bd72-20b6242b77c3",
+   "code": "O-23",
+   "value": "Agente de retención IVA",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:42.511231Z"
+  },
+  {
+   "id": "a6a44f0c-3b42-4f27-af1b-e04101f5b848",
+   "code": "O-47",
+   "value": "Régimen simple de tributación",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:42.511232Z"
+  },
+  {
+   "id": "cecf552b-8ef9-49ce-ad37-8ec8885510ea",
+   "code": "R-99-PN",
+   "value": "No aplica – Otros *",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:42.511233Z"
+  }
+ ],
+ "tributos": [
+  {
+   "id": "0f263431-bfbc-4928-8aed-095fa91248aa",
+   "code": "01",
+   "value": "IVA",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782199Z"
+  },
+  {
+   "id": "69da8ba2-1cdd-4e4c-bcae-d142347d552b",
+   "code": "02",
+   "value": "IC",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782207Z"
+  },
+  {
+   "id": "1d565ca1-419d-45c2-868b-41a895a725ea",
+   "code": "03",
+   "value": "ICA",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782209Z"
+  },
+  {
+   "id": "d5e41a11-9d7c-480f-b10b-4c1924cb1692",
+   "code": "04",
+   "value": "INC",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782211Z"
+  },
+  {
+   "id": "592f0d4f-1223-4dd1-8804-49cdbe59492f",
+   "code": "08",
+   "value": "IC Porcentual",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782212Z"
+  },
+  {
+   "id": "595aaea7-5289-4945-b1ad-e243421dff26",
+   "code": "20",
+   "value": "FtoHorticultura",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782214Z"
+  },
+  {
+   "id": "708da146-c64b-4396-b6b2-427dca55a038",
+   "code": "21",
+   "value": "Timbre",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782216Z"
+  },
+  {
+   "id": "07429f6e-3323-4c0e-9e5a-88266b8219b4",
+   "code": "22",
+   "value": "INC Bolsas",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782218Z"
+  },
+  {
+   "id": "60810c64-513d-40c4-a424-96daa6a480ea",
+   "code": "23",
+   "value": "INCarbono",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782219Z"
+  },
+  {
+   "id": "dc2ab5d1-66c0-4ecd-b684-d33916d408d7",
+   "code": "24",
+   "value": "INCombustibles",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782221Z"
+  },
+  {
+   "id": "6e4ce63d-f556-4e6c-aa19-befecd796a8b",
+   "code": "25",
+   "value": "Sobretasa Combustibles",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782223Z"
+  },
+  {
+   "id": "a56d7924-5cd1-449b-8d3c-9e24a9f829ac",
+   "code": "26",
+   "value": "Sordicom",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782224Z"
+  },
+  {
+   "id": "5d01a6fd-c540-488f-8557-16a7b9ce6700",
+   "code": "30",
+   "value": "IC Datos",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782226Z"
+  },
+  {
+   "id": "769dd1d9-68b5-45ec-bff6-b435cc3a7032",
+   "code": "32",
+   "value": "ICL",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782227Z"
+  },
+  {
+   "id": "effb4554-a400-4cfe-b41e-0a1e4d55e6f1",
+   "code": "33",
+   "value": "INPP",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782229Z"
+  },
+  {
+   "id": "6e990328-b6e8-443e-81c2-2fe7b568a5df",
+   "code": "34",
+   "value": "IBUA",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782231Z"
+  },
+  {
+   "id": "ca3146a3-765d-4e4e-9828-239b4cd4f99a",
+   "code": "35",
+   "value": "ICUI",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782232Z"
+  },
+  {
+   "id": "d1b2f786-b9b5-40ef-bc79-0f5f81c3dd11",
+   "code": "36",
+   "value": "ADV",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782234Z"
+  },
+  {
+   "id": "4a5d273d-e896-4df4-a05a-5650e4b1e4a0",
+   "code": "99",
+   "value": "Tributo Curl Editado",
+   "estado": "inactivo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:01:54.341862Z"
+  },
+  {
+   "id": "171249d8-e58d-48c2-9cc9-7ffe7c4d6518",
+   "code": "ZZ",
+   "value": "Nombre de la figura tributaria",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-08-31T05:02:43.782236Z"
+  }
+ ],
  "tipos_unidad": [
   {
    "id": "e3a090f9-f0ed-48f4-9449-38533f74bbe4",
@@ -26155,6 +26155,447 @@
    "value_nade": null,
    "percentage": null,
    "actualizado": "2026-08-31T05:02:49.554216Z"
+  }
+ ],
+ "tipos_trabajador": [
+  {
+   "id": "1fd1630f-2eb4-4628-86aa-6d4c54abe3b7",
+   "code": "01",
+   "value": "Dependiente",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118086Z"
+  },
+  {
+   "id": "10f8b717-cca3-431b-91b6-16b891110490",
+   "code": "02",
+   "value": "Servicio domestico",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118096Z"
+  },
+  {
+   "id": "8f71b709-bc33-42d4-9705-e6c47554d098",
+   "code": "04",
+   "value": "Madre comunitaria",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118100Z"
+  },
+  {
+   "id": "91b1b6f4-194a-4bc7-9041-b69858046550",
+   "code": "12",
+   "value": "Aprendices del Sena en etapa lectiva",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118101Z"
+  },
+  {
+   "id": "80fffef7-1b7a-4706-ba0b-999e0580cde5",
+   "code": "18",
+   "value": "Funcionarios públicos sin tope máximo de ibc",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118102Z"
+  },
+  {
+   "id": "5c08acbd-805b-4fc6-b79d-1f2939f30b1d",
+   "code": "19",
+   "value": "Aprendices del SENA en etapa productiva",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118103Z"
+  },
+  {
+   "id": "7ced086a-d479-4263-9dbd-aee80bbc811e",
+   "code": "21",
+   "value": "Estudiantes de postgrado en salud",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118104Z"
+  },
+  {
+   "id": "bab6f15b-1d7d-441d-8834-edf07672b789",
+   "code": "22",
+   "value": "Profesor de establecimiento particular",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118105Z"
+  },
+  {
+   "id": "6671ab5d-2843-476e-929b-2e27c320fd42",
+   "code": "23",
+   "value": "Estudiantes aportes solo riesgos laborales",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118106Z"
+  },
+  {
+   "id": "ba6cae09-5eb6-498f-b2ad-4c887e0714f3",
+   "code": "30",
+   "value": "Dependiente entidades o universidades públicas con régimen especial en salud",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118107Z"
+  },
+  {
+   "id": "0067c828-274d-47ed-9f68-b04cde45b043",
+   "code": "31",
+   "value": "Cooperados o pre cooperativas de trabajo asociado",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118108Z"
+  },
+  {
+   "id": "4d3d9974-9a9e-48f9-a208-53097aa5fa52",
+   "code": "47",
+   "value": "Trabajador dependiente de entidad beneficiaria del sistema general de participaciones - aportes patronales",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118109Z"
+  },
+  {
+   "id": "7ba3ceb1-de29-4422-a41a-aa17f8d17211",
+   "code": "51",
+   "value": "Trabajador de tiempo parcial",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118110Z"
+  },
+  {
+   "id": "5bdebcfe-0053-4da3-a93f-99ff367eba01",
+   "code": "54",
+   "value": "Pre pensionado de entidad en liquidación.",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118111Z"
+  },
+  {
+   "id": "5f67f747-511e-440a-a018-bfad39dc07cf",
+   "code": "56",
+   "value": "Pre pensionado con aporte voluntario a salud",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118112Z"
+  },
+  {
+   "id": "65e1772e-f2e9-4d78-997b-c1e1e72ba52e",
+   "code": "58",
+   "value": "Estudiantes de prácticas laborales en el sector público",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.118113Z"
+  }
+ ],
+ "subtipos_trabajador": [
+  {
+   "id": "125ce13d-d245-4aa4-9659-153b13a5bcc0",
+   "code": "00",
+   "value": "No aplica",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.984180Z"
+  },
+  {
+   "id": "eb166ba3-0ade-41ff-96fb-3507319a6962",
+   "code": "01",
+   "value": "Dependiente pensionado por vejez activo",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:19.984187Z"
+  }
+ ],
+ "tipos_contrato_nomina": [
+  {
+   "id": "6ac85b1f-12e5-4771-bf0a-9d684628ded0",
+   "code": "1",
+   "value": "Término Fijo",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:20.735295Z"
+  },
+  {
+   "id": "94a67932-dac1-46f2-91e6-615ffe974834",
+   "code": "2",
+   "value": "Término Indefinido",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:20.735301Z"
+  },
+  {
+   "id": "0095450d-77a9-4c79-a1cb-a13ff34b05d7",
+   "code": "3",
+   "value": "Obra o Labor",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:20.735302Z"
+  },
+  {
+   "id": "923166ec-604d-4685-ad2a-952bbab8867a",
+   "code": "4",
+   "value": "Aprendizaje",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:20.735303Z"
+  },
+  {
+   "id": "ea4e02ca-6398-47b8-93b5-b1dafb34ebd7",
+   "code": "5",
+   "value": "Prácticas o Pasantías",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:20.735304Z"
+  }
+ ],
+ "periodos_nomina": [
+  {
+   "id": "8f330d4d-7292-4a51-b7d2-2e8889109fef",
+   "code": "1",
+   "value": "Semanal",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:21.491528Z"
+  },
+  {
+   "id": "033428c6-6432-4015-a879-0e53cd55c5c0",
+   "code": "2",
+   "value": "Decenal",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:21.491536Z"
+  },
+  {
+   "id": "09131231-ff8a-4edd-85c8-f04f3d4390a6",
+   "code": "3",
+   "value": "Catorcenal",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:21.491538Z"
+  },
+  {
+   "id": "b572d779-f8e1-484f-b2f3-760bd61d4e87",
+   "code": "4",
+   "value": "Quincenal",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:21.491540Z"
+  },
+  {
+   "id": "42ac991f-62f3-4a57-897e-2d4123a96ad7",
+   "code": "5",
+   "value": "Mensual",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:21.491541Z"
+  },
+  {
+   "id": "b1e13253-2de2-4db6-ae03-0b4136a1d342",
+   "code": "6",
+   "value": "Otro",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:21.491543Z"
+  }
+ ],
+ "tipos_hora_extra": [
+  {
+   "id": "83a8d18a-fbfc-4621-99eb-58e531bd493f",
+   "code": "1",
+   "value": "Hora Extra Diurna",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": "25.00",
+   "actualizado": "2026-09-23T16:12:22.210547Z"
+  },
+  {
+   "id": "a2f757d1-baee-4968-b505-8b54ac73799e",
+   "code": "2",
+   "value": "Hora Extra Nocturna",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": "75.00",
+   "actualizado": "2026-09-23T16:12:22.210555Z"
+  },
+  {
+   "id": "0ac6bcdb-cf58-4d4a-8e8e-497f5a8505e4",
+   "code": "3",
+   "value": "Hora Recargo Nocturno",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": "35.00",
+   "actualizado": "2026-09-23T16:12:22.210558Z"
+  },
+  {
+   "id": "d2bbefad-f4b2-46e6-ab01-064e37eb4714",
+   "code": "4",
+   "value": "Hora Extra Diurna Dominical y Festivos",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": "100.00",
+   "actualizado": "2026-09-23T16:12:22.210561Z"
+  },
+  {
+   "id": "629d507f-cc4a-4366-a11f-6f8092a89cac",
+   "code": "5",
+   "value": "Hora Recargo Diurno Dominical y Festivos",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": "75.00",
+   "actualizado": "2026-09-23T16:12:22.210562Z"
+  },
+  {
+   "id": "94baeb0e-5b22-451f-b37e-f298cdfefc21",
+   "code": "6",
+   "value": "Hora Extra Nocturna Dominical y Festivos",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": "150.00",
+   "actualizado": "2026-09-23T16:12:22.210564Z"
+  },
+  {
+   "id": "bb81f2c7-1f08-4fcc-8dce-3344cab5ddcd",
+   "code": "7",
+   "value": "Hora Recargo Nocturno Dominical y Festivos",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": "110.00",
+   "actualizado": "2026-09-23T16:12:22.210566Z"
+  }
+ ],
+ "tipos_incapacidad": [
+  {
+   "id": "504d95e1-87e1-49ec-8077-6a8fdddfa639",
+   "code": "1",
+   "value": "Común",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:23.100321Z"
+  },
+  {
+   "id": "5b68d5c0-4d7f-4b55-805e-5d0e978551c8",
+   "code": "2",
+   "value": "Profesional",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:23.100327Z"
+  },
+  {
+   "id": "a45a5111-9549-4a1d-8e99-e85d6c9b8ae6",
+   "code": "3",
+   "value": "Laboral",
+   "estado": "activo",
+   "department_code": null,
+   "department_value": null,
+   "value_nade": null,
+   "percentage": null,
+   "actualizado": "2026-09-23T16:12:23.100329Z"
   }
  ]
 }

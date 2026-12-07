@@ -43,8 +43,8 @@ export class Director {
     await locator.waitFor({ state: "visible" });
     const desplazo = await locator.evaluate((el, [arriba, abajo]) => {
       const r = el.getBoundingClientRect();
-      // Barra lateral y encabezado de la app: el subtitulo no los tapa.
-      if (r.right <= 270 || r.bottom <= 66) return false;
+      // Barra lateral: el subtitulo no la tapa.
+      if (r.right <= 270) return false;
       const libreAbajo = innerHeight - abajo;
       if (r.top >= arriba && r.bottom <= libreAbajo) return false;
       const centro = arriba + (libreAbajo - arriba) / 2;
@@ -55,6 +55,11 @@ export class Director {
         }
         return window;
       })();
+      // Encabezado fijo de la app: no se desplaza con el contenido.
+      for (let p = el; p; p = p.parentElement) {
+        if (/(fixed|sticky)/.test(getComputedStyle(p).position)) return false;
+      }
+      if (contenedor === window && document.documentElement.scrollHeight <= innerHeight) return false;
       contenedor.scrollBy({ top: r.top + r.height / 2 - centro, behavior: "smooth" });
       return true;
     }, [ZONA_SEGURA.arriba, ZONA_SEGURA.abajo]);
@@ -116,6 +121,22 @@ export class Director {
     await this.page.keyboard.press("Control+A");
     await this.page.keyboard.type(texto, { delay: 70 });
     await esperar(opciones?.pausa ?? 500);
+  }
+
+  /** <select> nativo: su lista desplegable no sale en la grabacion, asi que
+   * se senala el campo y se cambia el valor. */
+  async seleccionar(locator, opcion, { pausa = 700 } = {}) {
+    await this.clic(locator, { pausa: 150 });
+    await this.page.keyboard.press("Escape");
+    await locator.selectOption(typeof opcion === "string" ? { label: opcion } : opcion);
+    await esperar(pausa);
+  }
+
+  /** Campo de fecha nativo; `iso` en formato aaaa-mm-dd. */
+  async fecha(locator, iso, { pausa = 600 } = {}) {
+    await this.clic(locator, { pausa: 150 });
+    await locator.fill(iso);
+    await esperar(pausa);
   }
 
   /** SearchableSelect de @ingefact/ui: escribe para filtrar y elige la opcion. */
