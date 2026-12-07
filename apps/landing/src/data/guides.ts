@@ -25,6 +25,9 @@ export interface Guide {
   intro: string;
   steps: string[];
   note?: string;
+  /** Video del instructivo, grabado con tools/videos-instructivos: el archivo
+   * vive en public/videos/instructivos/<slug>.mp4 (+ .jpg de poster). */
+  video?: { duracion: string };
 }
 
 export interface GuideGroup {
@@ -87,6 +90,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         icon: InvoiceIcon,
         title: "Emitir tu primera factura",
         description: "De la selección del cliente al envío ante la DIAN, paso a paso.",
+        video: { duracion: "1:20" },
         intro:
           "Antes de tu primera factura necesitas tener al menos un cliente registrado, un producto o servicio en tu catálogo, y tu Resolución DIAN configurada.",
         steps: [
