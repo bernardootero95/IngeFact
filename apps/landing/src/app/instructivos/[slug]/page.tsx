@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { GuideVideo } from "@/components/ui/GuideVideo";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { ALL_GUIDES, findGuideBySlug } from "@/data/guides";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -62,6 +63,7 @@ export default async function GuideDetailPage({ params }: { params: Promise<{ sl
 
       <section className="px-6 py-14 md:px-16">
         <div className="mx-auto max-w-[720px]">
+          {guide.video && <GuideVideo slug={guide.slug} title={guide.title} duracion={guide.video.duracion} />}
           <ol className="flex flex-col gap-5">
             {guide.steps.map((step, index) => (
               <li key={step} className="flex gap-4">
