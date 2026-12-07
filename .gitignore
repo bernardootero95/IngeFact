@@ -24,6 +24,7 @@ build
 !apps/api/README.md
 !apps/user/README.md
 !deploy/README.md
+!tools/videos-instructivos/README.md
 
 # Supabase temporales
 supabase/.temp
