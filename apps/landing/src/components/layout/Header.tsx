@@ -40,7 +40,7 @@ export function Header({ active }: { active?: NavKey }) {
               key={item.key}
               href={item.href}
               aria-current={item.key === active ? "page" : undefined}
-              className={`text-[15px] transition-colors hover:text-brand-600 ${
+              className={`whitespace-nowrap text-[15px] transition-colors hover:text-brand-600 ${
                 item.key === active ? "font-bold text-brand-600" : "font-medium text-neutralCustom-800"
               }`}
             >

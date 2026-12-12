@@ -171,3 +171,14 @@ export function InboxCheckIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function StoreIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...strokeProps}>
+      <path d="M3 9l1.5-5h15L21 9" />
+      <path d="M3 9h18v1.5a2.5 2.5 0 0 1-4.5 1.5 2.5 2.5 0 0 1-4.5 0 2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 10.5V9z" />
+      <path d="M5 12.5V20h14v-7.5" />
+      <path d="M10 20v-4h4v4" />
+    </svg>
+  );
+}

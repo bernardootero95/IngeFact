@@ -16,6 +16,7 @@ import {
   UsersIcon,
   XCircleIcon,
 } from "@/components/ui/icons";
+import { POS_GUIDE_GROUPS } from "@/data/posGuides";
 
 export interface Guide {
   slug: string;
@@ -34,6 +35,8 @@ export interface GuideGroup {
   title: string;
   guides: Guide[];
 }
+
+export type GuideProduct = "IngeFact" | "IngeFact POS";
 
 export const GUIDE_GROUPS: GuideGroup[] = [
   {
@@ -92,7 +95,8 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         slug: "emitir-factura",
         icon: InvoiceIcon,
         title: "Emitir tu primera factura",
-        description: "De la selección del cliente al envío ante la DIAN, paso a paso.",
+        description: "De la selección del cliente al envío ante la DIAN, paso a paso.",
+
         video: { duracion: "1:22" },
         intro:
           "Antes de tu primera factura necesitas tener al menos un cliente registrado, un producto o servicio en tu catálogo, y tu Resolución DIAN configurada.",
@@ -310,12 +314,22 @@ export const GUIDE_GROUPS: GuideGroup[] = [
   },
 ];
 
-export const ALL_GUIDES: Guide[] = GUIDE_GROUPS.flatMap((group) => group.guides);
+const GROUPS_BY_PRODUCT: [GuideProduct, GuideGroup[]][] = [
+  ["IngeFact", GUIDE_GROUPS],
+  ["IngeFact POS", POS_GUIDE_GROUPS],
+];
 
-export function findGuideBySlug(slug: string): { guide: Guide; groupTitle: string } | undefined {
-  for (const group of GUIDE_GROUPS) {
-    const guide = group.guides.find((g) => g.slug === slug);
-    if (guide) return { guide, groupTitle: group.title };
+/** Las guías de los dos productos: para el sitemap y las rutas estáticas. */
+export const ALL_GUIDES: Guide[] = GROUPS_BY_PRODUCT.flatMap(([, groups]) => groups.flatMap((group) => group.guides));
+
+export function findGuideBySlug(
+  slug: string
+): { guide: Guide; groupTitle: string; product: GuideProduct } | undefined {
+  for (const [product, groups] of GROUPS_BY_PRODUCT) {
+    for (const group of groups) {
+      const guide = group.guides.find((g) => g.slug === slug);
+      if (guide) return { guide, groupTitle: group.title, product };
+    }
   }
   return undefined;
 }
