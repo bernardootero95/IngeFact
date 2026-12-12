@@ -10,8 +10,10 @@ const ZONA_SEGURA = { arriba: 170, abajo: 60 };
 const suavizar = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export class Director {
-  constructor(page) {
+  /** `marca`: el producto que firma las tarjetas (IngeFact o IngeFact POS). */
+  constructor(page, { marca = "IngeFact" } = {}) {
     this.page = page;
+    this.marca = marca;
     this.pos = { x: 640, y: 400 };
   }
 
@@ -21,7 +23,7 @@ export class Director {
 
   /** Tarjeta a pantalla completa (inicio/cierre). Queda visible hasta ocultarTarjeta. */
   async tarjeta(titulo, detalle) {
-    await this.page.evaluate(([t, d]) => window.__video.tarjeta(t, d), [titulo, detalle ?? null]);
+    await this.page.evaluate(([t, d, m]) => window.__video.tarjeta(t, d, m), [titulo, detalle ?? null, this.marca]);
     await esperar(450);
   }
 
@@ -43,8 +45,12 @@ export class Director {
     await locator.waitFor({ state: "visible" });
     const desplazo = await locator.evaluate((el, [arriba, abajo]) => {
       const r = el.getBoundingClientRect();
-      // Barra lateral: el subtitulo no la tapa.
-      if (r.right <= 270) return false;
+      // Barra lateral: el subtitulo no la tapa, pero su menu tiene scroll propio.
+      if (r.right <= 270) {
+        if (r.top >= 0 && r.bottom <= innerHeight - 60) return false;
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        return true;
+      }
       const libreAbajo = innerHeight - abajo;
       if (r.top >= arriba && r.bottom <= libreAbajo) return false;
       const centro = arriba + (libreAbajo - arriba) / 2;

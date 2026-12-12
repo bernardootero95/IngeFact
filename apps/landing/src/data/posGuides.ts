@@ -16,8 +16,8 @@ import type { GuideGroup } from "@/data/guides";
 /**
  * Instructivos de IngeFact POS. Los pasos siguen las pantallas y los textos
  * de la app del POS (IngeFact-POS, apps/pos/src, rama main, 2026-12-12): si
- * cambia un menú o un botón allá, actualizar aquí. Todavía no tienen video:
- * tools/videos-instructivos solo sabe manejar la app de IngeFact.
+ * cambia un menú o un botón allá, actualizar aquí y volver a grabar su video
+ * con tools/videos-instructivos (guiones src/guiones/pos-*.js).
  *
  * Los slugs llevan el prefijo "pos-" para no chocar con los de IngeFact.
  */
@@ -36,7 +36,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
           "Recibe el correo con tu usuario y una contraseña temporal.",
           "Entra a la aplicación del POS con tu correo y esa contraseña.",
           "En el primer ingreso el sistema te pide cambiar la contraseña temporal por una tuya antes de continuar.",
-          "Llegas al panel de Inicio. Desde el menú lateral entras a Caja, Ventas, Productos, Sedes y cajas, Usuarios y lo demás que incluye tu plan.",
+          "Llegas al panel de Inicio, donde \"Para empezar\" te muestra qué falta para facturar. Desde el menú lateral entras a Caja, Ventas, Productos, Sedes y cajas, Usuarios y lo demás que incluye tu plan.",
           "Si olvidas la contraseña, usa \"¿Olvidaste tu contraseña?\" en la pantalla de ingreso y te llega un enlace para crear una nueva.",
         ],
         note: "Tu tienda ya trae una sede y una caja creadas. Antes de facturar, solo te falta la resolución de esa caja (siguiente guía).",
@@ -50,10 +50,10 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
           "Cada punto de venta es una sede y cada sede tiene una o más cajas. Para facturar, cada caja necesita una resolución de numeración de la DIAN.",
         steps: [
           "Ve a Sedes y cajas. Ahí ves tus sedes, sus cajas y cuántas te permite tu plan.",
-          "Para abrir otro punto de venta usa \"Nueva sede\": escribe nombre, dirección y teléfono, y créala con su primera caja.",
+          "Para abrir otro punto de venta usa \"Nueva sede o bodega\": escribe nombre, dirección y teléfono, y créala con su primera caja.",
           "Dentro de una sede, \"Agregar caja\" crea otra caja.",
-          "En cada caja, abre la resolución y usa \"Traer de la DIAN\" para buscarla con el NIT de tu empresa, o escríbela a mano: número, prefijo, rango, vigencia y clave técnica.",
-          "Indica el próximo número que va a usar la caja y presiona \"Guardar resolución\".",
+          "En cada caja, presiona \"Configurar resolución\" y usa \"Traer de la DIAN\" para buscarla con el NIT de tu empresa, o escríbela a mano: número, prefijo, rango, vigencia y clave técnica.",
+          "Si ya facturaste con esa resolución en otro sistema, indica el próximo número; si no, déjalo en automático. Presiona \"Guardar resolución\".",
           "Elige el formato de impresión de la caja: tiquete de 80 o 58 mm, media carta o carta.",
         ],
         note: "Las bodegas (desde el plan Pro) también se crean aquí. Guardan inventario y no tienen cajas: reciben compras y traslados.",
@@ -68,7 +68,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
           "Ve a Usuarios → Nuevo usuario.",
           "Escribe nombre, correo y contraseña, y elige el rol: administrador (gestiona las sedes que le asignes), auxiliar (carga productos, compras e inventario) o cajero (vende en sus cajas).",
           "Si quieres, ponle un PIN: sirve para cambiar de cajero en la caja sin cerrar la sesión.",
-          "Crea el usuario y asígnale sus sedes y sus cajas. Sin cajas asignadas, un usuario no puede vender.",
+          "Presiona \"Crear usuario\" y, en la lista, usa \"Asignar\" para darle sus cajas (y sus sedes, si es administrador o auxiliar). Sin cajas asignadas, un cajero no puede vender.",
           "Para quitarle el acceso a alguien, desactívalo: su historial de ventas se conserva.",
         ],
         note: "Cada plan trae un número de usuarios. Si necesitas más, se agregan como usuarios adicionales.",
@@ -88,9 +88,9 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
           "Entra a Caja. Si es la primera vez en ese equipo, elige con qué caja va a vender.",
           "Cuenta el efectivo con que arranca el cajón y escríbelo en \"Base en efectivo\".",
           "Presiona \"Abrir turno\": la caja queda lista para vender.",
-          "Si durante el día sacas o metes efectivo (por ejemplo, para pagar un domicilio), regístralo como movimiento de efectivo con su motivo y su valor.",
+          "Si durante el día sacas o metes efectivo (por ejemplo, para pagar un domicilio), regístralo en \"Efectivo\" con su motivo y su valor.",
         ],
-        note: "Las salidas de efectivo que hace un cajero pueden pedir la autorización de un administrador.",
+        note: "Las salidas de efectivo las autoriza con su PIN un usuario autorizado, como el propietario o el administrador.",
       },
       {
         slug: "pos-hacer-venta",
@@ -133,11 +133,11 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
           "Ve a Ventas y abre la venta.",
           "Presiona \"Devolver\".",
           "Escribe cuánto se devuelve de cada producto: puede ser la venta completa o solo una parte.",
-          "Escribe el motivo (por ejemplo, producto vencido) y elige en qué medio se le devuelve el dinero al cliente.",
-          "Confirma. Si la venta tenía factura electrónica, el sistema genera la nota crédito y la envía a la DIAN.",
+          "Escribe el motivo (por ejemplo, producto vencido), elige en qué medio se le devuelve el dinero al cliente y quién autoriza con su PIN.",
+          "Presiona \"Emitir nota crédito\": el sistema la genera y la envía a la DIAN. Si la venta era una remisión, se anula sin pasar por la DIAN.",
           "Imprime el comprobante de la devolución para el cliente.",
         ],
-        note: "Una devolución hecha por un cajero puede pedir la autorización de un usuario con PIN, como el administrador.",
+        note: "Quién puede autorizar las devoluciones (propietario, administrador) se define en Usuarios → Roles y permisos.",
       },
     ],
   },
@@ -152,9 +152,9 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         intro: "Cada producto se vende con un precio que ya incluye su impuesto, así el valor de la caja coincide con el de la góndola.",
         steps: [
           "Ve a Productos → Nuevo producto.",
-          "Escribe el nombre y el código (el mismo del código de barras para poder escanearlo), y elige la categoría.",
-          "Escribe el precio de venta con impuestos incluidos y elige el impuesto: IVA 19 %, 5 % o 0 %, INC 8 % o excluido.",
+          "Escribe el código interno, el nombre y el precio de venta con impuestos incluidos, y elige el impuesto: IVA 19 %, 5 % o 0 %, INC 8 % o excluido.",
           "Elige la unidad y marca \"Se vende en fracciones\" si lo vendes por peso o medida.",
+          "Elige la categoría y escanea el código de barras del empaque: así se vende con el lector.",
           "Si lo vendes también por caja o paquete, agrega una presentación (por ejemplo \"Caja x24\") con cuántas unidades trae, su precio y su propio código.",
           "Presiona \"Crear producto\".",
         ],
@@ -170,7 +170,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
           "Descarga la plantilla de Excel y llénala con tus productos, uno por fila.",
           "Sube el archivo.",
           "Revisa el resultado: si alguna fila tiene un error, el sistema te dice qué corregir. Nada cambia hasta que confirmes.",
-          "Confirma la importación. Los productos nuevos se crean y los que ya existían se actualizan.",
+          "Presiona \"Importar\". Los productos nuevos se crean y los que ya existían se actualizan.",
         ],
       },
       {
@@ -184,7 +184,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
           "Ve a Compras → Nueva compra y elige el proveedor.",
           "Escribe el número y la fecha de su factura o remisión.",
           "Agrega los productos con su cantidad y su costo unitario sin IVA, en la presentación en que te llegan (unidad, six-pack, caja).",
-          "Si la mercancía ya llegó, presiona \"Registrar compra\" y entra al inventario. Si todavía no llega, regístrala como pedido con su fecha aproximada de llegada.",
+          "Si la mercancía ya llegó, presiona \"Registrar compra\" y entra al inventario. Si todavía no llega, elige \"Es un pedido\" y regístralo con su fecha aproximada de llegada.",
         ],
         note: "Las compras y el inventario vienen en los planes Pro y Empresarial.",
       },
@@ -196,9 +196,9 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         intro: "Un traslado saca mercancía de una sede y la pone en otra en el mismo momento, sin descuadrar el inventario.",
         steps: [
           "Ve a Traslados → Nuevo traslado.",
-          "Elige la sede de origen y la de destino. Necesitas al menos dos sedes o bodegas activas.",
+          "Elige de qué sede o bodega sale y a cuál entra. Necesitas al menos dos sedes o bodegas activas.",
           "Agrega los productos y las cantidades que vas a pasar.",
-          "Confirma el traslado: sale de una sede y entra a la otra en el mismo momento.",
+          "Presiona \"Registrar traslado\": sale de una sede y entra a la otra en el mismo momento.",
           "Consulta en Inventario las existencias de cada sede, y en el kardex de un producto todos sus movimientos.",
         ],
         note: "Los traslados vienen en los planes Pro y Empresarial.",
@@ -231,7 +231,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         steps: [
           "Ve a Configuración.",
           "Escribe el mensaje al pie que quieres en el documento impreso, por ejemplo tu política de cambios.",
-          "Si lo necesitas, activa \"Permitir remisiones\": son ventas sin documento DIAN que no consumen documentos de tu plan. Lee el aviso legal antes de activarlas.",
+          "Si lo necesitas, activa \"Permitir remisiones\": son ventas sin documento DIAN que no consumen documentos de tu plan. Lee el aviso legal y acéptalo para activarlas.",
           "Guarda. El formato de impresión (tiquete de 80 o 58 mm, media carta o carta) se elige en cada caja, en Sedes y cajas.",
         ],
         note: "Las remisiones vienen desactivadas y solo el propietario puede activarlas. Cada remisión queda registrada con quién la hizo.",

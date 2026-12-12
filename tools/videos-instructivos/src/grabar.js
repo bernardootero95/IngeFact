@@ -1,7 +1,8 @@
 /**
  * Uso: npm run grabar -- emitir-factura [otro-slug ...]   (sin argumentos: todos)
  *
- * Graba cada guion de src/guiones/ contra apps/user con el API simulado y deja
+ * Graba cada guion de src/guiones/ contra la app de su producto (IngeFact o
+ * IngeFact POS, ver productos.js) con el API simulado y deja
  * en apps/landing/public/videos/instructivos/ el <slug>.mp4 y su <slug>.jpg
  * (poster). Los videos crudos (.webm) quedan en salida/crudo/ (ignorado).
  */
@@ -14,8 +15,8 @@ import { chromium } from "playwright";
 import { CAPA_VISUAL } from "./capaVisual.js";
 import { Director } from "./director.js";
 import { crearMockApi } from "./mockApi.js";
-import { rutasDemo, USUARIO_DEMO } from "./datosDemo.js";
-import { APP_URL, levantarApp } from "./servidorApp.js";
+import { productoDe, urlApp } from "./productos.js";
+import { levantarApp } from "./servidorApp.js";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const DIR_GUIONES = path.join(AQUI, "guiones");
@@ -32,7 +33,9 @@ async function cargarGuiones(slugs) {
 }
 
 async function grabarGuion(browser, guion) {
-  const mock = crearMockApi(rutasDemo(guion.opciones));
+  const producto = productoDe(guion);
+  const appUrl = urlApp(producto);
+  const mock = crearMockApi(producto.rutasDemo(guion.opciones), producto.apiUrl);
   const context = await browser.newContext({
     viewport: TAMANO,
     locale: "es-CO",
@@ -40,25 +43,21 @@ async function grabarGuion(browser, guion) {
     recordVideo: { dir: DIR_CRUDO, size: TAMANO },
   });
   await context.addInitScript(CAPA_VISUAL);
+  for (const script of producto.scriptsIniciales(guion.opciones)) await context.addInitScript(script);
   await mock.instalar(context);
 
   const page = await context.newPage();
   const t0 = Date.now();
-  const d = new Director(page);
+  const d = new Director(page, { marca: producto.marca });
 
   // Login tapado por la tarjeta de titulo: el video arranca en la tarjeta.
-  await page.goto(`${APP_URL}/login`);
+  await page.goto(`${appUrl}/login`);
   await page.waitForFunction(() => window.__video);
   await d.tarjeta(guion.titulo, guion.detalle);
   const inicio = (Date.now() - t0) / 1000 - 0.3;
   // `sinLogin`: el guion muestra el login (p. ej. el del primer ingreso).
-  if (!guion.sinLogin) {
-    await page.getByLabel(/correo/i).fill(USUARIO_DEMO.email);
-    await page.locator("#login-password").fill("demo-demo");
-    await page.getByRole("button", { name: /ingresar|iniciar/i }).click();
-    await page.waitForURL(/\/dashboard/);
-  }
-  if (!guion.sinLogin && guion.inicio && guion.inicio !== "/dashboard") {
+  if (!guion.sinLogin) await producto.login(page);
+  if (!guion.sinLogin && guion.inicio && guion.inicio !== producto.inicio) {
     await page.evaluate((ruta) => {
       history.pushState({}, "", ruta);
       dispatchEvent(new PopStateEvent("popstate"));
@@ -78,7 +77,7 @@ async function grabarGuion(browser, guion) {
     throw error;
   }
 
-  await d.tarjeta("Así de fácil.", "Encuentra más guías en ingefact.com/instructivos");
+  await d.tarjeta("Así de fácil.", `Encuentra más guías en ingefact.com/instructivos${guion.producto === "pos" ? "#pos" : ""}`);
   await d.esperar(2600);
   const fin = (Date.now() - t0) / 1000;
 
@@ -105,16 +104,22 @@ function convertir(slug, { crudo, inicio, fin }) {
 
 const guiones = await cargarGuiones(process.argv.slice(2));
 fs.mkdirSync(DIR_CRUDO, { recursive: true });
-const apagar = await levantarApp();
 // --lang: los campos de fecha nativos siguen el idioma del navegador, no el
 // `locale` del contexto -- sin esto salen en formato mm/dd/aaaa.
 const browser = await chromium.launch({ args: ["--lang=es-CO"] });
 try {
-  for (const guion of guiones) {
-    console.log(`Grabando ${guion.slug}...`);
-    convertir(guion.slug, await grabarGuion(browser, guion));
+  // Una app a la vez: se levanta la de cada producto solo si hay guiones suyos.
+  for (const producto of [...new Set(guiones.map(productoDe))]) {
+    const apagar = await levantarApp(producto);
+    try {
+      for (const guion of guiones.filter((g) => productoDe(g) === producto)) {
+        console.log(`Grabando ${guion.slug}...`);
+        convertir(guion.slug, await grabarGuion(browser, guion));
+      }
+    } finally {
+      apagar();
+    }
   }
 } finally {
   await browser.close();
-  apagar();
 }
