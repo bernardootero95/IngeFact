@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { FeatureCard } from "@/components/ui/FeatureCard";
 import { PosPlans } from "@/components/ui/PosPlans";
+import { GuideCard } from "@/components/ui/GuideCard";
+import { POS_GUIDE_GROUPS } from "@/data/posGuides";
 import { FaqList } from "@/components/ui/FaqList";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Button";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
@@ -10,6 +13,13 @@ import { POS_FAQ, POS_FEATURES, POS_PATH, POS_PLAN_DESDE } from "@/data/posPrici
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqJsonLd } from "@/lib/seo";
+
+/** Configurar la tienda, abrir el turno y vender: lo justo para la primera venta. */
+const POS_PRIMERAS_GUIAS = ["pos-sedes-cajas-resolucion", "pos-abrir-turno", "pos-hacer-venta"].map((slug) => {
+  const guide = POS_GUIDE_GROUPS.flatMap((group) => group.guides).find((g) => g.slug === slug);
+  if (!guide) throw new Error(`No existe la guía del POS "${slug}"`);
+  return guide;
+});
 
 const WHATSAPP_MESSAGE = "Hola, quiero conocer IngeFact POS para mi negocio.";
 
@@ -73,6 +83,28 @@ export default function PuntoDeVentaPosPage() {
           Pagas una vez al año, por adelantado. Te mostramos cuánto sale cada mes para que compares.
         </p>
         <PosPlans />
+      </section>
+
+      <section aria-labelledby="guias-pos" className="px-6 pt-20 md:px-16">
+        <h2 id="guias-pos" className="mb-3.5 text-center text-[28px] font-extrabold text-neutralCustom-800 md:text-[34px]">
+          Arranca en minutos
+        </h2>
+        <p className="mx-auto mb-10 max-w-[600px] text-center text-base text-neutralCustom-500">
+          Guías paso a paso para dejar lista tu tienda y hacer tu primera venta.
+        </p>
+        <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {POS_PRIMERAS_GUIAS.map((guide) => (
+            <GuideCard key={guide.slug} {...guide} />
+          ))}
+        </div>
+        <div className="mt-4 text-center">
+          <Link
+            href="/instructivos#pos"
+            className="inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-brand-600 underline-offset-4 hover:text-brand-700 hover:underline"
+          >
+            Ver todas las guías de IngeFact POS <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       </section>
 
       <section aria-labelledby="faq-pos" className="px-6 py-20 md:px-16">

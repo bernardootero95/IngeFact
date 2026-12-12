@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-export interface PricingTab {
+export interface ProductTab {
   /** También es el ancla de la URL: /precios#pos abre esa pestaña. */
   id: string;
   label: string;
@@ -14,7 +14,7 @@ export interface PricingTab {
  * Pestañas accesibles (patrón tablist de WAI-ARIA). Los paneles ocultos se
  * renderizan con `hidden`, así su contenido sigue en el HTML para buscadores.
  */
-export function PricingTabs({ tabs }: { tabs: PricingTab[] }) {
+export function ProductTabs({ tabs }: { tabs: ProductTab[] }) {
   const [activeId, setActiveId] = useState(tabs[0].id);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 

@@ -5,7 +5,7 @@ import { PriceCard } from "@/components/ui/PriceCard";
 import { CustomAmountBanner } from "@/components/ui/CustomAmountBanner";
 import { FaqList } from "@/components/ui/FaqList";
 import { PricingConditions } from "@/components/ui/PricingConditions";
-import { PricingTabs } from "@/components/ui/PricingTabs";
+import { ProductTabs } from "@/components/ui/ProductTabs";
 import { PosPlans } from "@/components/ui/PosPlans";
 import { PRICING_PACKAGES, PRICING_PACKAGE_VALUES } from "@/data/pricing";
 import { POS_PATH, POS_PLAN_DESDE } from "@/data/posPricing";
@@ -66,7 +66,7 @@ export default function PreciosPage() {
           Elige el producto que necesitas: paquetes de documentos para facturar, o IngeFact POS para vender en tu
           mostrador.
         </p>
-        <PricingTabs
+        <ProductTabs
           tabs={[
             { id: "paquetes", label: "IngeFact", hint: "Paquetes de documentos", content: paquetesPanel },
             { id: "pos", label: "IngeFact POS", hint: "Planes anuales", content: posPanel },
