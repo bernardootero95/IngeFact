@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { FeatureCard } from "@/components/ui/FeatureCard";
-import { PosPlanCard } from "@/components/ui/PosPlanCard";
+import { PosPlans } from "@/components/ui/PosPlans";
 import { FaqList } from "@/components/ui/FaqList";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Button";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { WhatsAppIcon } from "@/components/ui/icons";
-import { POS_FAQ, POS_FEATURES, POS_PATH, POS_PLAN_DESDE, POS_PLANS } from "@/data/posPricing";
+import { POS_FAQ, POS_FEATURES, POS_PATH, POS_PLAN_DESDE } from "@/data/posPricing";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqJsonLd } from "@/lib/seo";
@@ -72,15 +72,7 @@ export default function PuntoDeVentaPosPage() {
         <p className="mx-auto mb-14 max-w-[600px] text-base text-neutralCustom-500">
           Pagas una vez al año, por adelantado. Te mostramos cuánto sale cada mes para que compares.
         </p>
-        <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-6 md:grid-cols-3">
-          {POS_PLANS.map((plan) => (
-            <PosPlanCard key={plan.nombre} {...plan} />
-          ))}
-        </div>
-        <p className="mx-auto mt-8 max-w-[720px] text-[13px] leading-relaxed text-neutralCustom-500">
-          Precios en COP por año. El valor mensual es una referencia: el precio anual dividido entre 12. El cupo de
-          documentos se renueva cada mes. Puedes agregar usuarios, cajas o sedes a cualquier plan.
-        </p>
+        <PosPlans />
       </section>
 
       <section aria-labelledby="faq-pos" className="px-6 py-20 md:px-16">
