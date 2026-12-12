@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { PriceCard } from "@/components/ui/PriceCard";
 import { CustomAmountBanner } from "@/components/ui/CustomAmountBanner";
+import { PosPromoBanner } from "@/components/ui/PosPromoBanner";
 import { FaqList } from "@/components/ui/FaqList";
 import { PricingConditions } from "@/components/ui/PricingConditions";
 import { PRICING_PACKAGES, PRICING_PACKAGE_VALUES } from "@/data/pricing";
@@ -41,6 +42,7 @@ export default function PreciosPage() {
       <section className="px-6 py-8 md:px-16">
         <PricingConditions className="mx-auto mb-8 max-w-[920px]" />
         <CustomAmountBanner className="mx-auto max-w-[920px]" />
+        <PosPromoBanner className="mx-auto mt-8 max-w-[920px]" />
       </section>
 
       <section aria-labelledby="faq-precios" className="bg-neutralCustom-50 px-6 py-20 md:px-16">
