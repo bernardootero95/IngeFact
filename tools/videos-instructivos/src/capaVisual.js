@@ -84,10 +84,11 @@ export const CAPA_VISUAL = `(() => {
     subtituloAbajo(abajo) {
       document.getElementById("__v-sub")?.classList.toggle("abajo", Boolean(abajo));
     },
-    tarjeta(titulo, detalle) {
+    tarjeta(titulo, detalle, marca) {
       montar();
       const t = document.getElementById("__v-tarjeta");
-      t.innerHTML = '<div class="marca">IngeFact</div><div class="barra"></div><h1></h1>' + (detalle ? "<p></p>" : "");
+      t.innerHTML = '<div class="marca"></div><div class="barra"></div><h1></h1>' + (detalle ? "<p></p>" : "");
+      t.querySelector(".marca").textContent = marca || "IngeFact";
       t.querySelector("h1").textContent = titulo;
       if (detalle) t.querySelector("p").textContent = detalle;
       t.classList.add("visible");

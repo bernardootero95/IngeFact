@@ -2,10 +2,11 @@
   "name": "videos-instructivos",
   "private": true,
   "version": "1.0.0",
-  "description": "Graba los videos de los instructivos de la landing manejando apps/user con un API simulado.",
+  "description": "Graba los videos de los instructivos de la landing manejando apps/user (IngeFact) y apps/pos (IngeFact POS) con un API simulado.",
   "type": "module",
   "scripts": {
     "preparar": "node node_modules/ffmpeg-static/install.js && npx playwright install chromium",
+    "preparar-pos": "node src/prepararPos.js",
     "grabar": "node src/grabar.js",
     "explorar": "node src/explorar.js",
     "hoja": "node src/hoja.js"

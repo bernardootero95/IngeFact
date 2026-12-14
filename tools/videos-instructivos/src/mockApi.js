@@ -1,16 +1,15 @@
 /**
  * API simulado para las grabaciones: intercepta en el navegador todas las
- * llamadas de apps/user a API_URL y responde con datos demo. Nada sale a la
- * red -- ni al backend, ni a Alegra/DIAN, ni a Resend -- y cada video se
- * graba siempre igual.
+ * llamadas de la app a su API (`apiUrl`, ver productos.js) y responde con
+ * datos demo. Nada sale a la red -- ni al backend, ni a Alegra/DIAN, ni a
+ * Resend -- y cada video se graba siempre igual.
  *
  * Una ruta es { method, path: RegExp, handler(ctx) => body | {status, body} }.
- * Las rutas no registradas responden 404 y quedan en `faltantes` para
- * completarlas.
+ * Para un archivo (p. ej. una plantilla de Excel) el handler devuelve
+ * { status, archivo: Buffer, contentType }. Las rutas no registradas
+ * responden 404 y quedan en `faltantes` para completarlas.
  */
-export const API_URL = "http://api.demo.test";
-
-export function crearMockApi(rutas) {
+export function crearMockApi(rutas, apiUrl) {
   const faltantes = new Set();
 
   async function atender(route) {
@@ -26,8 +25,15 @@ export function crearMockApi(rutas) {
       if (ruta.method !== method) continue;
       const match = url.pathname.match(ruta.path);
       if (!match) continue;
-      const ctx = { params: match.groups || {}, query: url.searchParams, body: leerBody(request) };
+      const ctx = { params: match.groups || {}, query: url.searchParams, body: leerBody(request), headers: request.headers() };
       const resultado = await ruta.handler(ctx);
+      if (resultado && typeof resultado === "object" && "archivo" in resultado) {
+        return route.fulfill({
+          status: resultado.status ?? 200,
+          headers: { ...corsHeaders(), "Content-Type": resultado.contentType },
+          body: resultado.archivo,
+        });
+      }
       const { status, body } =
         resultado && typeof resultado === "object" && "status" in resultado && "body" in resultado
           ? resultado
@@ -50,7 +56,7 @@ export function crearMockApi(rutas) {
   return {
     faltantes,
     async instalar(context) {
-      await context.route(`${API_URL}/**`, atender);
+      await context.route(`${apiUrl}/**`, atender);
     },
   };
 }
