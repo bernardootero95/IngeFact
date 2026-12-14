@@ -9,8 +9,8 @@ export default {
   inicio: "/productos",
 
   async grabar(d, page) {
-    await d.paso(1, "Ve a Productos → Importar productos.");
-    await d.clic(page.getByRole("link", { name: "Importar productos" }).first(), { pausa: 1300 });
+    await d.paso(1, "Ve a Productos → Importar Excel.");
+    await d.clic(page.getByRole("link", { name: "Importar Excel" }).first(), { pausa: 1300 });
 
     await d.paso(2, "Descarga la plantilla de Excel y llénala con tus productos, uno por fila.");
     await d.clic(page.getByRole("button", { name: "Descargar plantilla" }), { pausa: 1400 });

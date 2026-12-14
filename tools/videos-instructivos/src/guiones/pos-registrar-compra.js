@@ -22,7 +22,7 @@ export default {
     await d.resaltar(page.locator("#compra-fecha"), 1100);
 
     await d.paso(4, "Agrega los productos con su cantidad y su costo sin IVA, en la presentación en que llegan.");
-    const buscador = tarjeta(page, "Productos").getByRole("combobox");
+    const buscador = page.getByPlaceholder("Escanea o busca por nombre o código");
     await d.escribir(buscador, "gaseosa", { pausa: 900 });
     await d.clic(page.getByRole("option", { name: /Paca x24/ }), { pausa: 900 });
     await d.reemplazar(page.locator("#compra-cant-0"), "10");
@@ -35,7 +35,7 @@ export default {
     await d.paso(5, "Si ya llegó, «Registrar compra» la entra al inventario. Si no, regístrala como pedido.");
     await d.resaltar(page.getByText("Es un pedido"), 1600);
     await d.clic(page.getByRole("button", { name: "Registrar compra" }), { pausa: 1800 });
-    await d.resaltar(page.getByRole("heading", { level: 1 }), 1600);
+    await d.resaltar(tarjeta(page, "Datos del pedido"), 1800);
     await d.paso(null, null);
   },
 };

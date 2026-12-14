@@ -30,6 +30,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: KeyIcon,
         title: "Entra a IngeFact POS por primera vez",
         description: "Tu tienda la activa nuestro equipo; entras con la contraseña temporal que te enviamos.",
+        video: { duracion: "1:03" },
         intro:
           "Cuando tu tienda queda activa en IngeFact POS, nuestro equipo crea tu usuario de propietario y te envía las credenciales del primer ingreso.",
         steps: [
@@ -46,6 +47,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: StoreIcon,
         title: "Configura tus sedes, cajas y resolución",
         description: "Cada caja factura con su propia resolución de la DIAN y su formato de impresión.",
+        video: { duracion: "1:17" },
         intro:
           "Cada punto de venta es una sede y cada sede tiene una o más cajas. Para facturar, cada caja necesita una resolución de numeración de la DIAN.",
         steps: [
@@ -63,6 +65,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: UsersIcon,
         title: "Crea usuarios y asigna roles",
         description: "Propietario, administrador, auxiliar y cajero: cada uno ve solo lo que le toca.",
+        video: { duracion: "1:00" },
         intro: "Da a cada persona de tu equipo su propio usuario, con el rol y las sedes o cajas en que trabaja.",
         steps: [
           "Ve a Usuarios → Nuevo usuario.",
@@ -83,6 +86,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: ClockIcon,
         title: "Abre el turno de caja",
         description: "Cuenta la base en efectivo con que arranca el cajón antes de la primera venta.",
+        video: { duracion: "0:49" },
         intro: "Cada caja vende dentro de un turno. El turno arranca con la base en efectivo y se cierra el mismo día.",
         steps: [
           "Entra a Caja. Si es la primera vez en ese equipo, elige con qué caja va a vender.",
@@ -97,6 +101,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: InvoiceIcon,
         title: "Haz una venta y cobra",
         description: "Escanea, cobra con uno o varios medios de pago e imprime el tiquete.",
+        video: { duracion: "1:22" },
         intro:
           "La caja está pensada para usarse con teclado y lector de código de barras. Cada venta sale como factura electrónica, también a consumidor final.",
         steps: [
@@ -114,6 +119,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: ShieldCheckIcon,
         title: "Cierra el turno y cuadra la caja",
         description: "Cuenta lo que hay en cada medio de pago y revisa la diferencia antes de cerrar.",
+        video: { duracion: "0:50" },
         intro: "Al final del día cierras el turno contando lo que recibiste. El sistema lo compara con lo que registraron las ventas.",
         steps: [
           "En Caja, presiona \"Cerrar turno\".",
@@ -128,6 +134,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: RefundIcon,
         title: "Recibe una devolución",
         description: "Devuelve todo o parte de una venta; si fue facturada, sale la nota crédito ante la DIAN.",
+        video: { duracion: "0:52" },
         intro: "Cuando un cliente devuelve productos, la devolución parte siempre de la venta original.",
         steps: [
           "Ve a Ventas y abre la venta.",
@@ -149,6 +156,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: PlusCircleIcon,
         title: "Crea un producto",
         description: "Precio con impuestos incluidos, código de barras y presentaciones como caja o six-pack.",
+        video: { duracion: "1:11" },
         intro: "Cada producto se vende con un precio que ya incluye su impuesto, así el valor de la caja coincide con el de la góndola.",
         steps: [
           "Ve a Productos → Nuevo producto.",
@@ -164,9 +172,10 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: PencilIcon,
         title: "Importa tu catálogo desde Excel",
         description: "Carga o actualiza muchos productos de una vez con la plantilla.",
+        video: { duracion: "0:43" },
         intro: "Si ya tienes tu lista de productos en una hoja de cálculo, cárgala de una vez en lugar de crearlos uno por uno.",
         steps: [
-          "Ve a Productos → Importar productos.",
+          "Ve a Productos → Importar Excel.",
           "Descarga la plantilla de Excel y llénala con tus productos, uno por fila.",
           "Sube el archivo.",
           "Revisa el resultado: si alguna fila tiene un error, el sistema te dice qué corregir. Nada cambia hasta que confirmes.",
@@ -178,6 +187,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: ReceiptIcon,
         title: "Registra una compra a un proveedor",
         description: "La mercancía que compras entra al inventario con su costo. Desde el plan Pro.",
+        video: { duracion: "1:07" },
         intro: "Registrar las compras mantiene tu inventario al día y te da el costo real para calcular la utilidad.",
         steps: [
           "Si es un proveedor nuevo, créalo primero en Proveedores.",
@@ -193,6 +203,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: StoreIcon,
         title: "Traslada mercancía entre sedes",
         description: "Pasa productos de una sede o bodega a otra. Desde el plan Pro.",
+        video: { duracion: "1:01" },
         intro: "Un traslado saca mercancía de una sede y la pone en otra en el mismo momento, sin descuadrar el inventario.",
         steps: [
           "Ve a Traslados → Nuevo traslado.",
@@ -213,6 +224,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: ChartIcon,
         title: "Consulta tus reportes de ventas",
         description: "Ventas por día, sede, caja, cajero y medio de pago, y la utilidad desde el plan Pro.",
+        video: { duracion: "0:54" },
         intro: "Los reportes te muestran cómo van las ventas sin hojas de cálculo. Cada usuario ve las sedes que le corresponden.",
         steps: [
           "Ve a Reportes y elige el periodo. Si tienes varias sedes o cajas, filtra por la que quieras.",
@@ -227,6 +239,7 @@ export const POS_GUIDE_GROUPS: GuideGroup[] = [
         icon: KeyIcon,
         title: "Configura el tiquete y las remisiones",
         description: "El mensaje al pie del tiquete y si permites ventas sin documento DIAN.",
+        video: { duracion: "0:49" },
         intro: "En Configuración defines lo que se imprime y qué documentos puede hacer la caja.",
         steps: [
           "Ve a Configuración.",

@@ -47,7 +47,17 @@ export class Director {
       const r = el.getBoundingClientRect();
       // Barra lateral: el subtitulo no la tapa, pero su menu tiene scroll propio.
       if (r.right <= 270) {
-        if (r.top >= 0 && r.bottom <= innerHeight - 60) return false;
+        let tope = 0;
+        let fondo = innerHeight - 60;
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) {
+            const c = p.getBoundingClientRect();
+            tope = Math.max(tope, c.top);
+            fondo = Math.min(fondo, c.bottom);
+            break;
+          }
+        }
+        if (r.top >= tope && r.bottom <= fondo) return false;
         el.scrollIntoView({ block: "center", behavior: "smooth" });
         return true;
       }

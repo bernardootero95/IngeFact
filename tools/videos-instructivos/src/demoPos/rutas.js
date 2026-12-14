@@ -653,7 +653,15 @@ export function rutasDemo(opcionesEstado = {}) {
 
     // Proveedores y compras
     r("GET", "/compras/opciones", () => ({ tipos_identificacion: opciones(TIPOS_IDENTIFICACION), tarifas_iva: [0, 5, 19], regimen_fiscal: "48" })),
-    r("GET", "/compras/iva", () => ({ desde: hoy(), hasta: hoy(), filas: [], total: 0 })),
+    r("GET", "/compras/iva", ({ query }) => ({
+      desde: query.desde || hoy(), hasta: query.hasta || hoy(), facturas: 4,
+      tarifas: [
+        { tarifa: 19, base: 1840000, iva: 349600, descontable: 349600, al_costo: 0 },
+        { tarifa: 5, base: 420000, iva: 21000, descontable: 21000, al_costo: 0 },
+        { tarifa: 0, base: 610000, iva: 0, descontable: 0, al_costo: 0 },
+      ],
+      base: 2870000, iva: 370600, descontable: 370600, al_costo: 0,
+    })),
     r("GET", "/proveedores", ({ query }) => pagina(s.proveedores, query, 100)),
     r("GET", "/compras", ({ query }) => pagina(s.compras, query)),
     r("POST", "/compras", ({ body }) => {

@@ -21,7 +21,7 @@ export default {
 
     await d.paso(3, "Elige la unidad y marca «Se vende en fracciones» si lo vendes por peso o medida.");
     await d.resaltar(page.locator("#p-unidad"), 1000);
-    await d.resaltar(page.getByText("Se vende en fracciones"), 1200);
+    await d.resaltar(page.getByText("Se vende en fracciones", { exact: true }), 1200);
 
     await d.paso(4, "Elige la categoría y escanea el código de barras del empaque.");
     await d.seleccionar(page.locator("#p-categoria"), "Bebidas");

@@ -16,7 +16,7 @@ export default {
     await d.reemplazar(page.locator("#conf-mensaje"), "Gracias por tu compra. Cambios dentro de los 8 días con la factura. Domicilios al 608 277 0100.", { pausa: 900 });
 
     await d.paso(3, "Si lo necesitas, activa «Permitir remisiones»: ventas sin documento DIAN que no consumen tu plan.");
-    await d.clic(page.getByText("Permitir remisiones"), { pausa: 1000 });
+    await d.clic(page.getByText("Permitir remisiones", { exact: true }), { pausa: 1000 });
     await d.paso(3, "Lee el aviso legal y acéptalo antes de activarlas.");
     await d.resaltar(page.getByRole("note"), 2800);
     await d.clic(page.getByText("Leí el aviso y acepto la responsabilidad."), { pausa: 900 });
