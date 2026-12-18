@@ -1,4 +1,4 @@
-import { contarClientes, textoExistentes, tituloRevision } from "../importacionClientes";
+import { textoExistentes, tituloRevision } from "../importacionClientes";
 import FilasConError from "./FilasConError";
 
 /** Lo que salió de leer el Excel, antes de guardar: nuevos, existentes y errores. */
@@ -9,7 +9,7 @@ export default function RevisionClientes({ revision, nombreArchivo }) {
     <div className="space-y-6">
       <div role="status">
         <p className="text-xs text-neutralCustom-500 truncate" title={nombreArchivo}>
-          {nombreArchivo} · {contarClientes(totalFilas)}
+          {nombreArchivo} · {totalFilas} {totalFilas === 1 ? "fila" : "filas"}
         </p>
         <p className="mt-1 text-base font-semibold text-neutralCustom-800">{tituloRevision(revision)}</p>
         {existentes > 0 && <p className="mt-1 text-sm text-neutralCustom-600">{textoExistentes(existentes)}</p>}
