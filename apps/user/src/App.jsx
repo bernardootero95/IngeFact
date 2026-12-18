@@ -24,6 +24,7 @@ import DebitNoteDetailPage from "./modules/debitNotes/pages/DebitNoteDetailPage"
 import DebitNoteRepresentationPage from "./modules/debitNotes/pages/DebitNoteRepresentationPage";
 import CustomersPage from "./modules/customers/pages/CustomersPage";
 import CustomerFormPage from "./modules/customers/pages/CustomerFormPage";
+import CustomersImportPage from "./modules/customers/pages/CustomersImportPage";
 import SuppliersPage from "./modules/suppliers/pages/SuppliersPage";
 import SupplierFormPage from "./modules/suppliers/pages/SupplierFormPage";
 import EmployeesPage from "./modules/employees/pages/EmployeesPage";
@@ -275,6 +276,15 @@ export default function App() {
           element={
             <ProtectedRoute>
               <CustomerFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/customers/import"
+          element={
+            <ProtectedRoute>
+              <CustomersImportPage />
             </ProtectedRoute>
           }
         />

@@ -1,4 +1,4 @@
-import { apiRequest } from "../apiClient.js";
+import { apiRequest, apiRequestBlob } from "../apiClient.js";
 
 export async function listClientes(search) {
   const query = search ? `?search=${encodeURIComponent(search)}` : "";
@@ -24,4 +24,19 @@ export async function deleteCliente(id) {
 export async function consultarClienteDian(tipoIdentificacion, numeroIdentificacion) {
   const query = `?tipo_identificacion=${encodeURIComponent(tipoIdentificacion)}&numero_identificacion=${encodeURIComponent(numeroIdentificacion)}`;
   return apiRequest(`/api/v1/tenant/clientes/consultar-dian${query}`);
+}
+
+/** Plantilla .xlsx con los titulos y las listas de la DIAN. */
+export async function descargarPlantillaClientes() {
+  return apiRequestBlob("/api/v1/tenant/clientes/importacion/plantilla");
+}
+
+/** `archivo` es { nombre_archivo, contenido_base64 }. Dice que se importaria, sin guardar nada. */
+export async function revisarImportacionClientes(archivo) {
+  return apiRequest("/api/v1/tenant/clientes/importacion/revision", { method: "POST", body: archivo });
+}
+
+/** Registra las filas correctas del mismo archivo. */
+export async function importarClientes(archivo) {
+  return apiRequest("/api/v1/tenant/clientes/importacion", { method: "POST", body: archivo });
 }

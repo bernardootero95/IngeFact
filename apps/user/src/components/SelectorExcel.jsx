@@ -1,12 +1,11 @@
 import { useId, useRef, useState } from "react";
 import { Button, FieldError, fieldA11y } from "@ingefact/ui";
-import { MAX_MB_REPORTE } from "../cargaMasiva";
 
 /**
- * Zona para elegir el Excel de la DIAN: se puede arrastrar el archivo o usar
+ * Zona para elegir un archivo de Excel: se puede arrastrar el archivo o usar
  * el botón (alternativa sin arrastre, WCAG 2.5.7).
  */
-export default function SelectorReporteDian({ onArchivo, error, ocupado }) {
+export default function SelectorExcel({ onArchivo, error, ocupado, titulo, etiqueta, textoOcupado, maxMb }) {
   const inputId = useId();
   const inputRef = useRef(null);
   const [arrastrando, setArrastrando] = useState(false);
@@ -47,8 +46,8 @@ export default function SelectorReporteDian({ onArchivo, error, ocupado }) {
           />
         </svg>
         <div>
-          <p className="text-sm font-medium text-neutralCustom-800">Arrastra aquí el Excel del reporte</p>
-          <p className="text-xs text-neutralCustom-500">Archivo .xlsx de máximo {MAX_MB_REPORTE} MB</p>
+          <p className="text-sm font-medium text-neutralCustom-800">{titulo}</p>
+          <p className="text-xs text-neutralCustom-500">Archivo .xlsx de máximo {maxMb} MB</p>
         </div>
         <input
           ref={inputRef}
@@ -60,15 +59,15 @@ export default function SelectorReporteDian({ onArchivo, error, ocupado }) {
             e.target.value = "";
           }}
           className="sr-only"
-          aria-label="Reporte de documentos de la DIAN en Excel"
+          aria-label={etiqueta}
           {...fieldA11y(inputId, error)}
         />
-        <Button onClick={() => inputRef.current?.click()} loading={ocupado} title="Elegir el Excel del reporte">
+        <Button onClick={() => inputRef.current?.click()} loading={ocupado}>
           Elegir archivo
         </Button>
         {ocupado && (
           <p role="status" className="text-xs text-neutralCustom-500">
-            Leyendo el reporte...
+            {textoOcupado}
           </p>
         )}
       </div>

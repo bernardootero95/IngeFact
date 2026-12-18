@@ -4,18 +4,18 @@ import { cargarLoteFacturasRecibidas, leerReporteDian } from "@ingefact/core-api
 import { Button } from "@ingefact/ui";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
-import SelectorReporteDian from "../components/SelectorReporteDian";
+import SelectorExcel from "../../../components/SelectorExcel";
+import { leerComoBase64 } from "../../../utils/archivos";
 import ResumenReporteDian from "../components/ResumenReporteDian";
 import ResultadosCargaMasiva from "../components/ResultadosCargaMasiva";
-import { contarResultados, partirEnLotes, plural, resultadosDeLoteFallido, validateReporteFile } from "../cargaMasiva";
-
-const leerComoBase64 = (file) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
-    reader.onerror = () => reject(new Error("No se pudo leer el archivo."));
-    reader.readAsDataURL(file);
-  });
+import {
+  MAX_MB_REPORTE,
+  contarResultados,
+  partirEnLotes,
+  plural,
+  resultadosDeLoteFallido,
+  validateReporteFile,
+} from "../cargaMasiva";
 
 /**
  * Carga masiva de facturas recibidas desde el reporte de documentos de la
@@ -115,7 +115,15 @@ export default function ReceivedInvoicesImportPage() {
                     cada factura la consultamos en la DIAN.
                   </p>
                 </div>
-                <SelectorReporteDian onArchivo={handleArchivo} error={archivoError} ocupado={leyendo} />
+                <SelectorExcel
+                  onArchivo={handleArchivo}
+                  error={archivoError}
+                  ocupado={leyendo}
+                  titulo="Arrastra aquí el Excel del reporte"
+                  etiqueta="Reporte de documentos de la DIAN en Excel"
+                  textoOcupado="Leyendo el reporte..."
+                  maxMb={MAX_MB_REPORTE}
+                />
               </>
             ) : !iniciada ? (
               <>

@@ -4,6 +4,7 @@ import { descargarExcelEmpresa } from "@ingefact/core-api";
 import { Button, ToastAlert } from "@ingefact/ui";
 import { useAuthStore } from "../../auth/store/authStore";
 import Footer from "../../../components/Footer";
+import { guardarArchivo } from "../../../utils/archivos";
 import logo from "../../../assets/logo 2.png";
 import PlanAvisoModal from "../components/PlanAvisoModal";
 import DocumentosDescargables from "../components/DocumentosDescargables";
@@ -11,15 +12,6 @@ import { DownloadIcon, WhatsAppIcon } from "../components/iconos";
 import { ESTADO_PLAN, avisoPendiente, enlaceCompraPaquete, formatoFecha, marcarAvisoVisto } from "../planEstado";
 
 const CARD = "rounded-brand-lg border border-neutralCustom-100 bg-white p-6 shadow-sm";
-
-function guardarArchivo(blob, nombre) {
-  const url = URL.createObjectURL(blob);
-  const enlace = document.createElement("a");
-  enlace.href = url;
-  enlace.download = nombre;
-  enlace.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
 
 /**
  * Lo unico que ve el cliente con el plan vencido, en cualquier ruta: un aviso

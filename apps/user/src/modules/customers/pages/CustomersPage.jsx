@@ -58,7 +58,7 @@ export default function CustomersPage() {
       <Sidebar />
 
       <main className="relative flex-1 min-w-0 flex flex-col md:h-screen md:overflow-hidden">
-        <header className="min-h-16 py-2 md:py-0 md:h-16 bg-white border-b border-neutralCustom-100 flex items-center justify-between gap-3 px-4 md:px-8 shrink-0">
+        <header className="min-h-16 py-2 md:py-0 md:h-16 bg-white border-b border-neutralCustom-100 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 px-4 md:px-8 shrink-0">
           <div>
             <h2 className="text-lg font-medium text-neutralCustom-800">
               Directorio de Clientes
@@ -67,25 +67,30 @@ export default function CustomersPage() {
               Gestiona las empresas y personas a las que vas a facturar.
             </p>
           </div>
-          <Button
-            onClick={() => navigate("/customers/new")}
-            variant="primary"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
+          <div className="flex items-center gap-2 shrink-0">
+            <Button onClick={() => navigate("/customers/import")} variant="secondary">
+              Importar Excel
+            </Button>
+            <Button
+              onClick={() => navigate("/customers/new")}
+              variant="primary"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4v16m8-8H4"
-              />
-            </svg>
-            Nuevo cliente
-          </Button>
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
+              Nuevo cliente
+            </Button>
+          </div>
         </header>
 
         <div className="p-4 md:p-8 flex-1 overflow-y-auto">
@@ -211,7 +216,10 @@ export default function CustomersPage() {
                     : "Agrega tu primer cliente para poder generar facturas electrónicas."}
                 </p>
                 {!search && (
-                  <div className="flex justify-center space-x-3">
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <Button onClick={() => navigate("/customers/import")} variant="secondary">
+                      Importar Excel
+                    </Button>
                     <Button
                       onClick={() => navigate("/customers/new")}
                       variant="primary"
