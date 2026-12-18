@@ -28,7 +28,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-CO" className={inter.variable}>
+    // data-scroll-behavior: Next desactiva el scroll suave del html mientras
+    // cambia de página; sin él, la página nueva abría al final.
+    <html lang="es-CO" className={inter.variable} data-scroll-behavior="smooth">
       <body className="font-sans text-neutralCustom-800 antialiased">
         <JsonLd data={siteJsonLd()} />
         {children}

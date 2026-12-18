@@ -4,6 +4,7 @@ import { SiteLayout } from "@/components/layout/SiteLayout";
 import { FeatureCard } from "@/components/ui/FeatureCard";
 import { PriceCard } from "@/components/ui/PriceCard";
 import { CustomAmountBanner } from "@/components/ui/CustomAmountBanner";
+import { PosPromoBanner } from "@/components/ui/PosPromoBanner";
 import { InvoiceMockup } from "@/components/ui/InvoiceMockup";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Button";
 import { WhatsAppIcon } from "@/components/ui/icons";
@@ -76,6 +77,10 @@ export default function HomePage() {
         >
           Ver todas las características <span aria-hidden="true">→</span>
         </Link>
+      </section>
+
+      <section aria-label="IngeFact POS" className="px-6 pb-20 md:px-16 md:pb-[88px]">
+        <PosPromoBanner className="mx-auto max-w-[1100px]" />
       </section>
 
       <section aria-labelledby="paquetes" className="bg-neutralCustom-50 px-6 py-20 text-center md:px-16 md:py-[88px]">

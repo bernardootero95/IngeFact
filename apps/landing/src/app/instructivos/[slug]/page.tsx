@@ -33,8 +33,10 @@ export default async function GuideDetailPage({ params }: { params: Promise<{ sl
   const found = findGuideBySlug(slug);
   if (!found) notFound();
 
-  const { guide, groupTitle } = found;
+  const { guide, groupTitle, product } = found;
   const Icon = guide.icon;
+  // Vuelve a la pestaña del producto de la guía.
+  const listPath = product === "IngeFact POS" ? "/instructivos#pos" : "/instructivos";
 
   return (
     <SiteLayout active="instructivos">
@@ -49,6 +51,10 @@ export default async function GuideDetailPage({ params }: { params: Promise<{ sl
           <nav aria-label="Ruta de navegación" className="mb-3 flex flex-wrap items-center gap-1.5 text-[13px] text-neutralCustom-500">
             <Link href="/instructivos" className="inline-flex min-h-11 items-center hover:text-brand-600">
               Instructivos
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link href={listPath} className="inline-flex min-h-11 items-center hover:text-brand-600">
+              {product}
             </Link>
             <span aria-hidden="true">/</span>
             <span>{groupTitle}</span>
@@ -86,10 +92,10 @@ export default async function GuideDetailPage({ params }: { params: Promise<{ sl
               <div className="text-[15px] font-bold text-neutralCustom-800">¿Tienes dudas con este paso?</div>
               <p className="text-sm text-neutralCustom-500">Escríbenos por WhatsApp y te ayudamos directamente.</p>
             </div>
-            <WhatsAppButton message={`Hola, tengo una duda con la guía "${guide.title}".`} />
+            <WhatsAppButton message={`Hola, tengo una duda con la guía de ${product} "${guide.title}".`} />
           </div>
 
-          <Link href="/instructivos" className="mt-6 inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-brand-600 hover:text-brand-700">
+          <Link href={listPath} className="mt-6 inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-brand-600 hover:text-brand-700">
             <span aria-hidden="true">←</span> Volver a todas las guías
           </Link>
         </div>
