@@ -181,6 +181,7 @@ def test_actualizar_manda_a_alegra_los_datos_editados(db_session):
     assert payload["phone"] == "3001234567"
     assert payload["regimeCode"] == "O-13"
     assert payload["organizationType"] == 1
+    assert payload["identificationType"] == "31"
     assert payload["address"] == {"address": "Calle 1 # 2-3", "department": "05", "city": "05001", "country": "CO"}
 
 
