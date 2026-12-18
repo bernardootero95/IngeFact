@@ -47,6 +47,9 @@ def _datos_alegra(empresa: Empresa) -> dict:
         "tradeName": empresa.nombre_comercial or empresa.razon_social,
         "email": empresa.correo_electronico,
         "phone": empresa.telefono or "",
+        # Las empresas creadas directamente en Alegra pueden no tenerlo, y sin
+        # el Alegra rechaza todos sus documentos.
+        "identificationType": empresa.tipo_identificacion,
     }
     if empresa.tipo_organizacion:
         datos["organizationType"] = int(empresa.tipo_organizacion)
