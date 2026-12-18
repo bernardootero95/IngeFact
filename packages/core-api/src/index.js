@@ -66,6 +66,9 @@ export {
   updateCliente,
   deleteCliente,
   consultarClienteDian,
+  descargarPlantillaClientes,
+  revisarImportacionClientes,
+  importarClientes,
 } from "./services/clientes.js";
 export {
   listProveedores,

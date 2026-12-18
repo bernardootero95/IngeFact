@@ -67,25 +67,30 @@ export default function CustomersPage() {
               Gestiona las empresas y personas a las que vas a facturar.
             </p>
           </div>
-          <Button
-            onClick={() => navigate("/customers/new")}
-            variant="primary"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
+          <div className="flex items-center gap-2 shrink-0">
+            <Button onClick={() => navigate("/customers/import")} variant="secondary">
+              Importar Excel
+            </Button>
+            <Button
+              onClick={() => navigate("/customers/new")}
+              variant="primary"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 4v16m8-8H4"
-              />
-            </svg>
-            Nuevo cliente
-          </Button>
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
+              Nuevo cliente
+            </Button>
+          </div>
         </header>
 
         <div className="p-4 md:p-8 flex-1 overflow-y-auto">
@@ -211,7 +216,10 @@ export default function CustomersPage() {
                     : "Agrega tu primer cliente para poder generar facturas electrónicas."}
                 </p>
                 {!search && (
-                  <div className="flex justify-center space-x-3">
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <Button onClick={() => navigate("/customers/import")} variant="secondary">
+                      Importar Excel
+                    </Button>
                     <Button
                       onClick={() => navigate("/customers/new")}
                       variant="primary"
