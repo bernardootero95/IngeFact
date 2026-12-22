@@ -8,7 +8,8 @@ mismo cambio.
 ## Arquitectura
 
 ```
-Usuario → Cloudflare (proxy) → Caddy (80/443, HTTPS) → api:8000 (uvicorn) → Postgres
+Usuario → Cloudflare (proxy) → Caddy (80/443, HTTPS) ─┬→ api:8000 (uvicorn) → Postgres
+                                                      └→ /srv/www (frontends estáticos)
 ```
 
 - Solo Caddy expone puertos (80/443). El puerto 8000 de la API **no** se
@@ -17,7 +18,8 @@ Usuario → Cloudflare (proxy) → Caddy (80/443, HTTPS) → api:8000 (uvicorn) 
   solo desde los rangos de Cloudflare (los mismos de `trusted_proxies` en el
   `Caddyfile`). Docker se salta `ufw`, por eso va en el panel de Hetzner.
 - Los frontends (`ingefact.com`, `app.ingefact.com`, `admi.ingefact.com`)
-  están hoy en Vercel.
+  son archivos estáticos que sirve el mismo Caddy (sección "Frontends"). Sin
+  Node en el servidor.
 
 ## Archivos
 
@@ -25,6 +27,7 @@ Usuario → Cloudflare (proxy) → Caddy (80/443, HTTPS) → api:8000 (uvicorn) 
 |---|---|---|
 | `Caddyfile` | `~/ingefact/Caddyfile` | Versionado (2026-09-24) |
 | `docker-compose.prod.yml` | `~/ingefact/docker-compose.prod.yml` | Versionado sin secretos (2026-11-28). Se copia a mano (ver abajo) |
+| `../.github/workflows/deploy-front.yml` | `~/ingefact/www/` | Lo publica solo al mergear (ver "Frontends") |
 | `backup.sh` | cron de `ingefact`, todos los días 03:00 UTC | Versionado (2026-11-28) |
 | `prod.env.example` | `~/ingefact/.env` | Plantilla: solo nombres de variables, los valores viven en el servidor |
 | — | `~/ingefact/apps/api/.env` | Config del API; plantilla en `apps/api/.env.example` |
@@ -58,6 +61,31 @@ cd ~/ingefact && docker compose -f docker-compose.prod.yml logs --tail 10 api
 Si vuelven a aparecer IP de Cloudflare, Cloudflare cambió sus rangos:
 actualiza `trusted_proxies` con https://www.cloudflare.com/ips-v4 y
 https://www.cloudflare.com/ips-v6.
+
+## Frontends
+
+Al mergear a `main` un cambio en `apps/user`, `apps/admin`, `apps/landing`,
+`packages/` o las dependencias, `.github/workflows/deploy-front.yml` compila
+las tres apps en GitHub Actions (no en el servidor) y las sube a
+`~/ingefact/www/releases/<commit>/{app,admin,landing}`. Luego cambia el enlace
+`~/ingefact/www/current` a esa versión de forma atómica y conserva las últimas
+5. Caddy monta `~/ingefact/www` en `/srv/www` (solo lectura) y no necesita
+recargarse: sirve lo que apunte `current`.
+
+- `app` y `admin` (Vite): cualquier ruta desconocida devuelve `index.html`.
+  `VITE_API_URL` se fija en el workflow.
+- `landing` (Next): `output: "export"` en `next.config.ts`; `/precios` sale de
+  `precios.html`. Nada que dependa de un servidor Node (rutas API, server
+  actions, `next/image` optimizado) funciona ahí: el build falla si se usa.
+
+Volver a la versión anterior (sin compilar nada):
+
+```bash
+cd ~/ingefact/www && ls -1t releases/
+cd ~/ingefact/www && ln -sfn releases/<commit-anterior> current.tmp && mv -Tf current.tmp current
+```
+
+El próximo merge que toque el front vuelve a publicar `main`.
 
 ## Cambiar el docker-compose.prod.yml
 
@@ -118,7 +146,9 @@ docker compose -f docker-compose.prod.yml start api
    el firewall descrito arriba.
 2. `git clone` del repo en `~/ingefact`.
 3. Copiar los archivos versionados a la raíz:
-   `cp deploy/Caddyfile deploy/docker-compose.prod.yml ~/ingefact/`.
+   `cp deploy/Caddyfile deploy/docker-compose.prod.yml ~/ingefact/` y crear
+   `mkdir -p ~/ingefact/www` (si no existe, Docker la crea como root y el
+   deploy del front no puede escribir).
 4. Restaurar `~/ingefact/.env` y `~/ingefact/apps/api/.env` desde la copia
    segura (plantillas: `deploy/prod.env.example`, `apps/api/.env.example`).
 5. Configurar `rclone` con el remoto `b2` (clave de aplicación de Backblaze)
@@ -126,7 +156,8 @@ docker compose -f docker-compose.prod.yml start api
 6. `docker compose -f docker-compose.prod.yml up -d`, luego
    `docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head`.
 7. Apuntar el DNS de Cloudflare a la IP nueva y actualizar el secret
-   `PROD_SSH_HOST` del repo en GitHub.
+   `PROD_SSH_HOST` del repo en GitHub. Correr a mano "Deploy Front to
+   Production" (pestaña Actions → Run workflow) para publicar los frontends.
 8. Volver a poner los cron del usuario `ingefact` (`crontab -e`): el respaldo
    (ver `deploy/backup.sh`) y la reconciliación cada 15 min:
    `*/15 * * * * cd /home/ingefact/ingefact && flock -n /tmp/reconciliar.lock docker compose -f docker-compose.prod.yml exec -T api python scripts/reconciliar_documentos_enviados.py --aplicar --notificar >> /home/ingefact/reconciliacion.log 2>&1`
