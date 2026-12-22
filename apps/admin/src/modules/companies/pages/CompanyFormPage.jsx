@@ -12,7 +12,9 @@ import {
 } from "@ingefact/core-api";
 import { isValidEmail, calculateNitDV } from "@ingefact/utils";
 import { ToastAlert, Button, FormSkeleton, ConfirmPopover, FieldError, fieldA11y } from "@ingefact/ui";
+import CambioPlanSelector from "../components/CambioPlanSelector";
 import VentasPlanPanel from "../components/VentasPlanPanel";
+import { AMPLIACION, IGUAL, camposAlElegir, errorAmpliacion, esEditable, planPayload } from "../cambioPlan";
 import { mensajeFacturaPlan } from "../facturaPlan";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
@@ -77,6 +79,9 @@ export default function CompanyFormPage() {
   // al guardar se les crea y se les envía la clave temporal.
   const [tieneUsuario, setTieneUsuario] = useState(true);
   const creaUsuario = !isEditing || !tieneUsuario;
+  // Paquete guardado (null si aún no tiene) y qué se va a hacer con él.
+  const [planActual, setPlanActual] = useState(null);
+  const [cambioPlan, setCambioPlan] = useState(null);
 
   const [catalogs, setCatalogs] = useState({
     departments: [],
@@ -135,12 +140,21 @@ export default function CompanyFormPage() {
           tipoOrganizacion: empresa.tipo_organizacion || "",
           estadoEmpresa: empresa.estado || "activo",
           maxDocumentos: empresa.suscripcion?.max_documentos || "",
+          precioPaquete: "",
           fechaInicio: empresa.suscripcion?.fecha_inicio || "",
           fechaFin: empresa.suscripcion?.fecha_fin || "",
           nombreUsuario: empresa.usuario_nombre || "",
         });
         setCorreoOriginal(empresa.correo_electronico || "");
         setTieneUsuario(Boolean(empresa.usuario_nombre));
+        if (empresa.suscripcion) {
+          setPlanActual({
+            maxDocumentos: empresa.suscripcion.max_documentos,
+            fechaInicio: empresa.suscripcion.fecha_inicio,
+            fechaFin: empresa.suscripcion.fecha_fin,
+          });
+          setCambioPlan(IGUAL);
+        }
       }
     } catch (error) {
       setLoadError(error.message);
@@ -264,6 +278,7 @@ export default function CompanyFormPage() {
       default:
         break;
     }
+    if (!errorMsg && cambioPlan === AMPLIACION) errorMsg = errorAmpliacion(field, value, planActual);
     setErrors((prev) => ({ ...prev, [field]: errorMsg }));
     return errorMsg;
   };
@@ -272,6 +287,12 @@ export default function CompanyFormPage() {
     const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     setForm((prev) => ({ ...prev, [field]: value }));
     if (e.target.type !== "checkbox") validateField(field, value);
+  };
+
+  const handleCambioPlan = (cambio) => {
+    setCambioPlan(cambio);
+    setForm((prev) => ({ ...prev, ...camposAlElegir(cambio, planActual) }));
+    setErrors((prev) => ({ ...prev, maxDocumentos: "", precioPaquete: "", fechaInicio: "", fechaFin: "" }));
   };
 
   const handleNitChange = (e) => {
@@ -313,15 +334,6 @@ export default function CompanyFormPage() {
     setSaveError(null);
 
     try {
-      const planPayload = {
-        max_documentos: Number(form.maxDocumentos),
-        fecha_inicio: form.fechaInicio,
-        fecha_fin: form.fechaFin,
-        // Vacío = el backend usa el precio de la calculadora. Solo se
-        // registra como venta si el paquete realmente cambia.
-        ...(form.precioPaquete !== "" && { precio: Number(form.precioPaquete) }),
-      };
-
       let empresaId;
       if (isEditing) {
         await actualizarEmpresa(id, {
@@ -360,7 +372,8 @@ export default function CompanyFormPage() {
         empresaId = creada.id;
       }
 
-      const plan = await cambiarPlanEmpresa(empresaId, planPayload);
+      const cuerpoPlan = planPayload(cambioPlan, form);
+      const plan = cuerpoPlan && (await cambiarPlanEmpresa(empresaId, cuerpoPlan));
       const correoAcceso = form.correoElectronico.trim();
       const base = !isEditing
         ? `Empresa creada. Se enviaron las credenciales de acceso a ${correoAcceso}.`
@@ -755,10 +768,14 @@ export default function CompanyFormPage() {
                         <div className="col-span-1 md:col-span-2 border-b border-neutralCustom-100 pb-2">
                           <h4 className="text-sm font-bold text-neutralCustom-800">Plan de documentos</h4>
                           <p className="text-xs text-neutralCustom-500 mt-0.5">
-                            Al guardar un paquete nuevo (cantidad o fecha de inicio distinta) se emite automáticamente
-                            su factura electrónica de contado al correo de la empresa.
+                            Al vender un paquete se emite automáticamente su factura electrónica de contado al correo de
+                            la empresa.
                           </p>
                         </div>
+
+                        {planActual && (
+                          <CambioPlanSelector valor={cambioPlan} onChange={handleCambioPlan} disabled={isSaving} />
+                        )}
 
                         <div>
                           <label htmlFor="cf-max-docs" className="block text-sm font-medium text-neutralCustom-700 mb-1">
@@ -766,6 +783,7 @@ export default function CompanyFormPage() {
                           </label>
                           <input
                             id="cf-max-docs"
+                            disabled={!esEditable(cambioPlan, "maxDocumentos")}
                             type="number"
                             min="1"
                             value={form.maxDocumentos}
@@ -783,20 +801,25 @@ export default function CompanyFormPage() {
                           </label>
                           <input
                             id="cf-precio"
+                            disabled={!esEditable(cambioPlan, "precioPaquete")}
                             type="number"
                             min="0"
                             value={form.precioPaquete}
                             onChange={handleChange("precioPaquete")}
                             className={`field w-full ${errors.precioPaquete ? "border-fiscal-danger field-invalid" : ""}`}
                             placeholder={
-                              Number(form.maxDocumentos) > 0
+                              cambioPlan === AMPLIACION
+                                ? "Ej: 90000"
+                                : Number(form.maxDocumentos) > 0
                                 ? `Sugerido: ${calcularPrecio(Number(form.maxDocumentos)).precio}`
                                 : "Se sugiere según la calculadora"
                             }
                             {...fieldA11y("cf-precio", errors.precioPaquete)}
                           />
                           <p className="text-xs text-neutralCustom-500 mt-1">
-                            Solo aplica si el paquete cambia (venta o renovación). Vacío usa el sugerido.
+                            {cambioPlan === AMPLIACION
+                              ? "Lo que se cobra por la ampliación."
+                              : "Solo aplica si es una venta. Vacío usa el sugerido."}
                           </p>
                           {errors.precioPaquete && <FieldError fieldId={"cf-precio"}>{errors.precioPaquete}</FieldError>}
                         </div>
@@ -807,6 +830,7 @@ export default function CompanyFormPage() {
                           </label>
                           <input
                             id="cf-fecha-inicio"
+                            disabled={!esEditable(cambioPlan, "fechaInicio")}
                             type="date"
                             value={form.fechaInicio}
                             onChange={handleChange("fechaInicio")}
@@ -822,6 +846,7 @@ export default function CompanyFormPage() {
                           </label>
                           <input
                             id="cf-fecha-fin"
+                            disabled={!esEditable(cambioPlan, "fechaFin")}
                             type="date"
                             value={form.fechaFin}
                             onChange={handleChange("fechaFin")}

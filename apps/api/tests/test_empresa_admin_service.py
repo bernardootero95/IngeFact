@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi import HTTPException
@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from src.application.empresa_admin_service import EmpresaAdminService
 from src.core.alegra_client import AlegraApiError, AlegraTransientError
+from src.core.tiempo import hoy_colombia
 from src.domain.empresa import CORREO_SIN_ASIGNAR, ActualizarDatosContactoRequest, ActualizarEmpresaRequest, CambiarPlanRequest
 from src.infrastructure.db.models import Empresa, Suscripcion, UsuarioEmpresa
 from tests.conftest import FakeEmailClient
@@ -491,3 +492,107 @@ def test_renovar_o_ampliar_el_paquete_es_otra_venta(db_session):
 def test_cambiar_plan_rechaza_precio_negativo():
     with pytest.raises(ValidationError):
         CambiarPlanRequest(max_documentos=10, fecha_inicio=date(2026, 1, 1), fecha_fin=date(2026, 12, 31), precio=-1)
+
+
+# --- Renovar, ampliar o corregir ---
+
+
+def _plan(tipo=None, *, inicio=None, max_documentos=500, **extra) -> CambiarPlanRequest:
+    inicio = inicio or hoy_colombia()
+    return CambiarPlanRequest(
+        tipo=tipo, max_documentos=max_documentos, fecha_inicio=inicio, fecha_fin=inicio + timedelta(days=365), **extra
+    )
+
+
+def _factura_enviada(db_session, empresa, momento):
+    from src.infrastructure.db.models import Cliente, Factura
+
+    cliente = db_session.query(Cliente).filter(Cliente.empresa_id == empresa.id).one_or_none()
+    if cliente is None:
+        cliente = Cliente(
+            empresa_id=empresa.id, tipo_identificacion="13", numero_identificacion="1000000000",
+            nombre="Cliente", correo_electronico="cliente@example.com",
+        )
+        db_session.add(cliente)
+        db_session.flush()
+    db_session.add(
+        Factura(empresa_id=empresa.id, cliente_id=cliente.id, fecha=hoy_colombia(), estado="aceptada", fecha_envio=momento)
+    )
+    db_session.commit()
+
+
+def _usados(service, empresa) -> int:
+    return service.construir_respuesta_detalle(service.obtener(empresa.id)).suscripcion.documentos_usados
+
+
+def test_renovar_el_mismo_dia_no_arrastra_lo_enviado_antes(db_session):
+    from src.infrastructure.db.models import VentaPaquete
+
+    empresa = _crear_empresa(db_session)
+    service = EmpresaAdminService(db_session)
+    service.cambiar_plan(empresa.id, _plan())
+    _factura_enviada(db_session, empresa, datetime.now(timezone.utc))
+    assert _usados(service, empresa) == 1
+
+    service.cambiar_plan(empresa.id, _plan("renovacion"))
+    assert _usados(service, empresa) == 0
+    assert db_session.query(VentaPaquete).count() == 2  # misma cantidad y fecha, pero es otra venta
+
+    _factura_enviada(db_session, empresa, datetime.now(timezone.utc))
+    assert _usados(service, empresa) == 1
+
+
+def test_corregir_no_es_venta_ni_reinicia_el_contador(db_session):
+    from src.infrastructure.db.models import VentaPaquete
+
+    empresa = _crear_empresa(db_session)
+    service = EmpresaAdminService(db_session)
+    service.cambiar_plan(empresa.id, _plan())
+    service.cambiar_plan(empresa.id, _plan("renovacion"))
+    _factura_enviada(db_session, empresa, datetime.now(timezone.utc))
+
+    suscripcion, venta = service.registrar_plan(
+        empresa.id, _plan("correccion", max_documentos=600, inicio=hoy_colombia() - timedelta(days=3))
+    )
+
+    assert venta is None
+    assert suscripcion.max_documentos == 600
+    assert db_session.query(VentaPaquete).count() == 2
+    assert _usados(service, empresa) == 1
+
+
+def test_ampliar_es_venta_y_conserva_el_contador(db_session):
+    empresa = _crear_empresa(db_session)
+    service = EmpresaAdminService(db_session)
+    service.cambiar_plan(empresa.id, _plan())
+    _factura_enviada(db_session, empresa, datetime.now(timezone.utc))
+
+    _, venta = service.registrar_plan(empresa.id, _plan("ampliacion", max_documentos=800, precio=90000))
+
+    assert float(venta.precio) == 90000
+    assert _usados(service, empresa) == 1
+
+
+@pytest.mark.parametrize(
+    "cambio",
+    [
+        {"tipo": "ampliacion", "max_documentos": 500},
+        {"tipo": "ampliacion", "max_documentos": 800, "inicio": hoy_colombia() + timedelta(days=1)},
+        {"tipo": "renovacion", "inicio": hoy_colombia() + timedelta(days=1)},
+    ],
+)
+def test_rechaza_cambios_que_no_corresponden_al_tipo(db_session, cambio):
+    empresa = _crear_empresa(db_session)
+    service = EmpresaAdminService(db_session)
+    service.cambiar_plan(empresa.id, _plan())
+
+    with pytest.raises(HTTPException) as exc:
+        service.cambiar_plan(empresa.id, _plan(**cambio))
+    assert exc.value.status_code == 422
+
+
+def test_renovar_exige_un_paquete_previo(db_session):
+    empresa = _crear_empresa(db_session)
+    with pytest.raises(HTTPException) as exc:
+        EmpresaAdminService(db_session).cambiar_plan(empresa.id, _plan("renovacion"))
+    assert exc.value.status_code == 409

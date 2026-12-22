@@ -1,7 +1,7 @@
 import logging
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -20,12 +20,14 @@ from src.core.email_templates import (
 )
 from src.core.logo_empresa import decodificar_logo
 from src.core.precio_paquete import precio_paquete
+from src.core.tiempo import hoy_colombia
 from src.domain.empresa import (
     CORREO_SIN_ASIGNAR,
     ActualizarDatosContactoRequest,
     ActualizarEmpresaRequest,
     CambiarPlanRequest,
     EmpresaDetailResponse,
+    TipoCambioPlan,
 )
 from src.core.dependencies import ESTADO_EMPRESA_SUSPENDIDA
 from src.infrastructure.db.models import Empresa, RefreshToken, Suscripcion, UsuarioEmpresa, VentaPaquete
@@ -292,16 +294,13 @@ class EmpresaAdminService:
             select(Suscripcion).where(Suscripcion.empresa_id == empresa.id, Suscripcion.estado == "activa")
         ).scalar_one_or_none()
 
-        # Venta = paquete nuevo, mas/menos documentos o nuevo periodo. Solo
-        # extender fecha_fin o reguardar el mismo plan no es una venta.
-        es_venta = (
-            activa is None
-            or activa.max_documentos != data.max_documentos
-            or activa.fecha_inicio != data.fecha_inicio
-        )
-
+        es_venta = _es_venta(activa, data)
         if activa is None:
             activa = Suscripcion(empresa_id=empresa.id, estado="activa")
+        elif data.tipo is TipoCambioPlan.RENOVACION:
+            activa.inicio_conteo = datetime.now(timezone.utc)
+        elif data.tipo is None and activa.fecha_inicio != data.fecha_inicio:
+            activa.inicio_conteo = None
 
         activa.max_documentos = data.max_documentos
         activa.fecha_inicio = data.fecha_inicio
@@ -327,3 +326,30 @@ class EmpresaAdminService:
         if venta is not None:
             self.db.refresh(venta)
         return activa, venta
+
+
+def _es_venta(activa: Suscripcion | None, data: CambiarPlanRequest) -> bool:
+    """Dice si el cambio se registra (y factura) como venta, y rechaza los
+    que no corresponden al tipo elegido."""
+    if activa is None:
+        if data.tipo is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "La empresa todavía no tiene un paquete.")
+        return True
+    if data.tipo is TipoCambioPlan.CORRECCION:
+        return False
+    if data.tipo is TipoCambioPlan.RENOVACION:
+        if data.fecha_inicio > hoy_colombia():
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "La renovación reemplaza el paquete de inmediato: no puede iniciar en una fecha futura.",
+            )
+        return True
+    if data.tipo is TipoCambioPlan.AMPLIACION:
+        if data.max_documentos <= activa.max_documentos or data.fecha_inicio != activa.fecha_inicio:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Ampliar suma documentos al paquete vigente: aumenta la cantidad y conserva la fecha de inicio.",
+            )
+        return True
+    # Sin tipo: solo extender fecha_fin o reguardar el mismo plan no es venta.
+    return activa.max_documentos != data.max_documentos or activa.fecha_inicio != data.fecha_inicio

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from src.application.configuracion_service import ConfiguracionService
@@ -78,6 +78,7 @@ class DashboardService:
             select(Suscripcion).where(
                 Suscripcion.estado == "activa",
                 Suscripcion.fecha_inicio < inicio_mes.date(),
+                or_(Suscripcion.inicio_conteo.is_(None), Suscripcion.inicio_conteo < inicio_mes),
             )
         ).scalars()
         for suscripcion in suscripciones:

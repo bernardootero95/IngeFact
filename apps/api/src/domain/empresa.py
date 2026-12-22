@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, EmailStr, field_validator, model_validator
 
@@ -275,7 +276,18 @@ class LogoEmpresaResponse(BaseModel):
     data_url: str | None
 
 
+class TipoCambioPlan(StrEnum):
+    # Paquete nuevo: es venta y el contador arranca en cero en ese momento.
+    RENOVACION = "renovacion"
+    # Mas documentos en el paquete vigente: es venta, el contador sigue.
+    AMPLIACION = "ampliacion"
+    # Arreglar un dato mal escrito: ni venta, ni factura, ni reinicio.
+    CORRECCION = "correccion"
+
+
 class CambiarPlanRequest(BaseModel):
+    # Sin tipo (empresa sin plan) es venta si cambia la cantidad o el inicio.
+    tipo: TipoCambioPlan | None = None
     max_documentos: int
     fecha_inicio: date
     fecha_fin: date

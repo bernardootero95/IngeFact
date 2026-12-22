@@ -32,6 +32,10 @@ class Suscripcion(Base):
     documentos_usados: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     fecha_inicio: Mapped[date] = mapped_column(Date, nullable=False)
     fecha_fin: Mapped[date] = mapped_column(Date, nullable=False)
+    # Momento de la renovacion: los documentos enviados antes, incluso el mismo
+    # dia, ya se descontaron del paquete anterior. Vacio = cuenta desde el
+    # inicio del dia de fecha_inicio.
+    inicio_conteo: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     estado: Mapped[str] = mapped_column(String(20), nullable=False, default="activa")
     # Evita reenviar el aviso de cuota por agotarse en cada documento nuevo
     # una vez cruzado el umbral -- se resetea en cada cambiar_plan().
