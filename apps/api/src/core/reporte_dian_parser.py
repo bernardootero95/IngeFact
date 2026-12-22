@@ -11,11 +11,17 @@ orden), para no depender del orden en que el portal las exporte.
 
 from dataclasses import dataclass
 
-from src.core.lector_excel import ExcelInvalido, MensajesExcel, leer_tabla_excel, normalizar_texto, texto_celda
+from src.core.excel_en_zip import extraer_excel
+from src.core.lector_excel import ExcelInvalido, LimitesExcel, MensajesExcel, leer_tabla_excel, normalizar_texto, texto_celda
 
 __all__ = ["FilaReporteDian", "ReporteDianInvalido", "normalizar_texto", "parsear_reporte_dian"]
 
-MAX_FILAS = 5000
+_MB = 1024 * 1024
+# Un reporte real de 20.000 filas ocupa ~5 MB y se descomprime en ~32 MB, casi
+# todo en la hoja (medido en 145 reportes: 1,6 KB de XML por fila).
+MAX_FILAS = 20000
+MAX_BYTES_EXCEL_REPORTE = 8 * _MB
+LIMITES = LimitesExcel(bytes_hoja=40 * _MB, bytes_descomprimidos=48 * _MB)
 MENSAJES = MensajesExcel(
     invalido="El archivo no es un Excel válido. Descarga de nuevo el reporte de la DIAN.",
     grande="El archivo es demasiado grande. Descarga el reporte por un rango de fechas más corto.",
@@ -23,7 +29,7 @@ MENSAJES = MensajesExcel(
         "Este archivo no parece el reporte de documentos de la DIAN: faltan columnas como "
         "\"Tipo de documento\", \"CUFE/CUDE\", \"NIT Receptor\", \"Forma de Pago\" o \"Grupo\"."
     ),
-    demasiadas_filas=f"El reporte tiene más de {MAX_FILAS} filas. Descárgalo por un rango de fechas más corto.",
+    demasiadas_filas=f"El reporte tiene más de {MAX_FILAS // 1000}.000 filas. Descárgalo por un rango de fechas más corto.",
 )
 
 # Encabezado normalizado -> campo de FilaReporteDian.
@@ -74,13 +80,16 @@ def _numero(valor) -> float | None:
 
 
 def parsear_reporte_dian(contenido: bytes) -> list[FilaReporteDian]:
+    """Acepta el .zip que entrega el portal o el Excel que trae adentro."""
     try:
+        contenido = extraer_excel(contenido, max_bytes=MAX_BYTES_EXCEL_REPORTE, mensajes=MENSAJES)
         filas = leer_tabla_excel(
             contenido,
             columnas=COLUMNAS,
             obligatorias=COLUMNAS_OBLIGATORIAS,
             mensajes=MENSAJES,
             max_filas=MAX_FILAS,
+            limites=LIMITES,
         )
     except ExcelInvalido as exc:
         raise ReporteDianInvalido(str(exc)) from exc

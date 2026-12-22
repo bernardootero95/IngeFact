@@ -1,4 +1,6 @@
 import base64
+import os
+import zipfile
 from io import BytesIO
 
 import pytest
@@ -8,7 +10,7 @@ from pydantic import ValidationError
 
 from src.application.factura_recibida_service import FacturaRecibidaService
 from src.core.alegra_client import AlegraApiError, AlegraTransientError
-from src.core.reporte_dian_parser import ReporteDianInvalido, parsear_reporte_dian
+from src.core.reporte_dian_parser import MAX_BYTES_EXCEL_REPORTE, ReporteDianInvalido, parsear_reporte_dian
 from src.domain.factura_recibida import (
     MOTIVO_CONTADO,
     MOTIVO_EMITIDA_POR_EMPRESA,
@@ -27,6 +29,8 @@ from tests.test_factura_recibida_service import (
     _respuesta_dian,
     _xml_factura,
 )
+
+HOJA = "xl/worksheets/sheet1.xml"
 
 # Mismos encabezados (y en el mismo orden) que exporta el portal de la DIAN.
 ENCABEZADOS = (
@@ -111,7 +115,83 @@ def test_parser_rechaza_un_excel_sin_las_columnas_del_reporte():
         parsear_reporte_dian(_excel([("x", "y")], ("Nombre", "Valor")))
 
 
-def test_request_exige_xlsx():
+def _zip(**archivos) -> bytes:
+    salida = BytesIO()
+    with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as archivo:
+        for nombre, datos in archivos.items():
+            archivo.writestr(nombre, datos)
+    return salida.getvalue()
+
+
+def test_parser_lee_el_zip_tal_como_lo_entrega_la_dian():
+    excel = _excel([_fila("a")])
+    assert [f.cufe for f in parsear_reporte_dian(_zip(**{"0004e188.xlsx": excel}))] == ["a"]
+    con_basura_de_mac = _zip(**{"reporte.xlsx": excel, "__MACOSX/._reporte.xlsx": b"x"})
+    assert [f.cufe for f in parsear_reporte_dian(con_basura_de_mac)] == ["a"]
+
+
+def test_parser_explica_por_que_no_sirve_el_zip():
+    excel = _excel([_fila("a")])
+    with pytest.raises(ReporteDianInvalido, match="ningún Excel"):
+        parsear_reporte_dian(_zip(**{"factura.pdf": b"x"}))
+    with pytest.raises(ReporteDianInvalido, match="varios"):
+        parsear_reporte_dian(_zip(**{"a.xlsx": excel, "b.xlsx": excel}))
+    with pytest.raises(ReporteDianInvalido, match="no es un Excel"):
+        parsear_reporte_dian(_zip(**{"a.xlsx": b"no es excel"}))
+    with pytest.raises(ReporteDianInvalido, match="demasiado grande"):
+        parsear_reporte_dian(_zip(**{"a.xlsx": b"0" * (MAX_BYTES_EXCEL_REPORTE + 1)}))
+
+
+def test_parser_rechaza_un_zip_con_clave():
+    contenido = bytearray(_zip(**{"a.xlsx": _excel([_fila("a")])}))
+    contenido[contenido.index(b"PK\x01\x02") + 8] |= 1  # bit de cifrado en el directorio
+    with pytest.raises(ReporteDianInvalido, match="contraseña"):
+        parsear_reporte_dian(bytes(contenido))
+
+
+def _reemplazar_parte(contenido: bytes, cambios: dict[str, bytes]) -> bytes:
+    entrada = zipfile.ZipFile(BytesIO(contenido))
+    partes = {n: entrada.read(n) for n in entrada.namelist()} | cambios
+    return _zip(**partes)
+
+
+def _relleno(mb: int) -> bytes:
+    """Texto que no comprime tanto como para caer por la razon de compresion."""
+    return os.urandom(mb * 512 * 1024).hex().encode()
+
+
+def test_parser_acepta_una_hoja_grande_pero_no_otra_parte_grande():
+    base = _excel([_fila("a")])
+    hoja = zipfile.ZipFile(BytesIO(base)).read(HOJA)
+    grande = hoja.replace(b"</worksheet>", b"<!--" + _relleno(7) + b"--></worksheet>")
+    assert [f.cufe for f in parsear_reporte_dian(_reemplazar_parte(base, {HOJA: grande}))] == ["a"]
+
+    with pytest.raises(ReporteDianInvalido, match="demasiado grande"):
+        parsear_reporte_dian(_reemplazar_parte(base, {"xl/sharedStrings.xml": _relleno(7)}))
+
+
+def test_parser_rechaza_cadenas_compartidas_disfrazadas_de_hoja():
+    base = _excel([_fila("a")])
+    tipos = zipfile.ZipFile(BytesIO(base)).read("[Content_Types].xml")
+    disfrazado = _reemplazar_parte(base, {
+        "[Content_Types].xml": tipos.replace(b"/xl/sharedStrings.xml", b"/xl/worksheets/sheet9.xml"),
+        "xl/worksheets/sheet9.xml": _relleno(7),
+    })
+    with pytest.raises(ReporteDianInvalido, match="demasiado grande"):
+        parsear_reporte_dian(disfrazado)
+
+
+def test_parser_rechaza_una_fila_con_demasiadas_celdas():
+    base = _excel([_fila("a")])
+    hoja = zipfile.ZipFile(BytesIO(base)).read(HOJA)
+    celdas = b"<row>" + b"<c/>" * 6000 + b"</row></sheetData>"
+    mala = hoja.replace(b"</sheetData>", celdas).replace(b"</worksheet>", b"<!--" + _relleno(7) + b"--></worksheet>")
+    with pytest.raises(ReporteDianInvalido, match="no es un Excel"):
+        parsear_reporte_dian(_reemplazar_parte(base, {HOJA: mala}))
+
+
+def test_request_exige_xlsx_o_zip():
+    assert _request(b"", nombre="Reporte.ZIP").nombre_archivo == "Reporte.ZIP"
     with pytest.raises(ValidationError, match=r"\.xlsx"):
         _request(_excel([]), nombre="reporte.csv")
 
@@ -275,11 +355,12 @@ def test_parser_ignora_la_dimension_inflada_que_declara_el_archivo():
     assert time.perf_counter() - inicio < 2
 
 
-def test_parser_sigue_rechazando_mas_de_max_filas():
-    from src.core.reporte_dian_parser import MAX_FILAS
+def test_parser_sigue_rechazando_mas_de_max_filas(monkeypatch):
+    monkeypatch.setattr("src.core.reporte_dian_parser.MAX_FILAS", 50)
 
-    with pytest.raises(ReporteDianInvalido):
-        parsear_reporte_dian(_excel([_fila(f"cufe-{i}") for i in range(MAX_FILAS + 1)]))
+    assert len(parsear_reporte_dian(_excel([_fila(f"cufe-{i}") for i in range(50)]))) == 50
+    with pytest.raises(ReporteDianInvalido, match="20.000 filas"):
+        parsear_reporte_dian(_excel([_fila(f"cufe-{i}") for i in range(51)]))
 
 
 def test_parser_con_datos_hasta_el_final_declarado_no_tarda():

@@ -89,3 +89,11 @@ def test_get_acquirer_info_404_raises_api_error(client):
     with pytest.raises(AlegraApiError) as exc_info:
         client.get_acquirer_info("31", "900123456")
     assert exc_info.value.status_code == 404
+
+
+@pytest.mark.parametrize("error", [httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError, httpx.ReadTimeout])
+@respx.mock
+def test_un_corte_de_red_es_transitorio(client, error):
+    respx.post(f"{client._base_url}/events/from-cufe").mock(side_effect=error("corte"))
+    with pytest.raises(AlegraTransientError):
+        client.register_receiver_event({})

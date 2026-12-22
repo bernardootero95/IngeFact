@@ -5,6 +5,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
+from src.application.envio_exclusivo import CABECERA_CODIGO
 from src.core.config import get_settings
 from src.core.logging import configure_logging
 from src.core.monitoring import configure_error_monitoring
@@ -71,6 +72,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # El navegador necesita leerla para saber que un 409/503 es pasajero.
+    expose_headers=[CABECERA_CODIGO],
 )
 
 app.include_router(auth.router)

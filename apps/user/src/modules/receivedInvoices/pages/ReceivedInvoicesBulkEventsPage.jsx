@@ -14,7 +14,11 @@ import { guardarGenerador, leerGeneradorGuardado } from "../generadorGuardado";
 import { TIPO_RECLAMO, validateClaimCode } from "./ReceivedInvoiceDetailPage.validation";
 import {
   CRITERIOS_VACIOS,
+  ESPERA_OCUPADO_MS,
+  PAUSA_ENTRE_TANDAS_MS,
+  contarResultadosEvento,
   criteriosPayload,
+  facturasParaReintentar,
   hayErrores,
   partirEnTandas,
   resultadosDeTandaFallida,
@@ -23,6 +27,8 @@ import {
   validarEmision,
   validateGeneradorMasivo,
 } from "../eventoMasivo";
+
+const pausar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PASO_FORMULARIO = "formulario";
 const PASO_CONFIRMAR = "confirmar";
@@ -71,6 +77,7 @@ export default function ReceivedInvoicesBulkEventsPage() {
   const [total, setTotal] = useState(0);
   const [resultados, setResultados] = useState([]);
   const [enviando, setEnviando] = useState(false);
+  const [esperandoTurno, setEsperandoTurno] = useState(false);
 
   useEffect(() => {
     listPublicReferenceTable("tipos_identificacion")
@@ -129,22 +136,29 @@ export default function ReceivedInvoicesBulkEventsPage() {
   };
 
   const enviar = async (facturas) => {
-    setTotal(facturas.length);
-    setResultados([]);
     setEnviando(true);
     setPaso(PASO_ENVIO);
-    for (const tanda of partirEnTandas(facturas)) {
+    for (const [i, tanda] of partirEnTandas(facturas).entries()) {
+      if (i > 0) await pausar(PAUSA_ENTRE_TANDAS_MS);
       let respuesta;
       try {
         respuesta = await emitirEventoMasivo(
-          tandaPayload(criterios, tanda.map((f) => f.id), generador, claimCode, notas)
+          tandaPayload(criterios, tanda.map((f) => f.id), generador, claimCode, notas),
+          { esperaOcupadoMs: ESPERA_OCUPADO_MS, onOcupado: () => setEsperandoTurno(true) }
         );
       } catch (err) {
         respuesta = resultadosDeTandaFallida(tanda, err.message);
       }
+      setEsperandoTurno(false);
       setResultados((previos) => [...previos, ...respuesta]);
     }
     setEnviando(false);
+  };
+
+  const handleReintentar = () => {
+    const fallidas = facturasParaReintentar(resultados);
+    setResultados((previos) => previos.filter((r) => r.resultado !== "fallido"));
+    enviar(fallidas);
   };
 
   // Segunda verificacion: se vuelve a validar justo antes de enviar, por si
@@ -166,6 +180,8 @@ export default function ReceivedInvoicesBulkEventsPage() {
         return;
       }
       guardarGenerador(generador);
+      setTotal(fresca.facturas.length);
+      setResultados([]);
       await enviar(fresca.facturas);
     } catch (err) {
       setFormError(err.message);
@@ -182,6 +198,7 @@ export default function ReceivedInvoicesBulkEventsPage() {
     setFormError("");
   };
 
+  const fallidas = contarResultadosEvento(resultados).fallido;
   const accion = criterios.tipo ? accionPorTipo(criterios.tipo) : null;
   const puedeEmitir = validacion && validacion.cantidad > 0 && !validacion.bloqueo;
 
@@ -293,7 +310,8 @@ export default function ReceivedInvoicesBulkEventsPage() {
               <>
                 <ResultadosEventoMasivo total={total} resultados={resultados} enviando={enviando} />
                 {enviando ? (
-                  <p className="p-3 bg-amber-50 border border-fiscal-warning text-amber-800 text-sm rounded-brand-md">
+                  <p role="status" className="p-3 bg-amber-50 border border-fiscal-warning text-amber-800 text-sm rounded-brand-md">
+                    {esperandoTurno && "Hay otro envío de tu empresa en curso. Seguimos solos cuando termine. "}
                     No cierres esta página hasta que termine el envío.
                   </p>
                 ) : (
@@ -301,6 +319,11 @@ export default function ReceivedInvoicesBulkEventsPage() {
                     <Button variant="ghost" onClick={reiniciar}>
                       Aplicar otro evento
                     </Button>
+                    {fallidas > 0 && (
+                      <Button variant="secondary" onClick={handleReintentar}>
+                        Reintentar {plural(fallidas, "fallida", "fallidas")}
+                      </Button>
+                    )}
                     <Button variant="primary" onClick={() => navigate("/received-invoices")}>
                       Ir a facturas recibidas
                     </Button>

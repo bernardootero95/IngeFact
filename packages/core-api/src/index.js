@@ -1,4 +1,4 @@
-export { configureApiClient, apiRequest, apiRequestBlob, publicRequest } from "./apiClient.js";
+export { configureApiClient, apiRequest, apiRequestBlob, publicRequest, REINTENTO_OCUPADO_MS } from "./apiClient.js";
 export { createAuthStore } from "./authStore.js";
 export {
   loginAdmin,

@@ -276,6 +276,8 @@ def test_reporte_dian_rechaza_un_zip_que_se_infla_sin_mirar_el_nombre_de_la_part
 def test_reporte_dian_rechaza_un_zip_con_demasiado_contenido_descomprimido():
     salida = io.BytesIO()
     with zipfile.ZipFile(salida, "w", zipfile.ZIP_STORED) as archivo:
+        # Sin esta parte se trataria como el .zip que envuelve al Excel.
+        archivo.writestr("[Content_Types].xml", b"<Types/>")
         for i in range(3):
             archivo.writestr(f"xl/parte{i}.xml", b"x" * (5 * 1024 * 1024))
     with pytest.raises(ReporteDianInvalido, match="demasiado grande"):

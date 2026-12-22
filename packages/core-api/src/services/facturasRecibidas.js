@@ -41,9 +41,13 @@ export async function validarEventoMasivo(criterios) {
 }
 
 // Evento en bloque, paso 2: envia una tanda (maximo 20 facturas) y devuelve
-// el resultado de cada una.
-export async function emitirEventoMasivo(payload) {
-  return apiRequest("/api/v1/tenant/facturas-recibidas/eventos-masivos/emitir", { method: "POST", body: payload });
+// el resultado de cada una. `opciones`: esperaOcupadoMs y onOcupado (apiRequest).
+export async function emitirEventoMasivo(payload, opciones = {}) {
+  return apiRequest("/api/v1/tenant/facturas-recibidas/eventos-masivos/emitir", {
+    ...opciones,
+    method: "POST",
+    body: payload,
+  });
 }
 
 export async function eliminarFacturaRecibida(id) {

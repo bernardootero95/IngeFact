@@ -26,6 +26,8 @@ from src.core.reporte_dian_parser import ReporteDianInvalido, parsear_reporte_di
 from src.domain.factura_recibida import (
     ESTADOS_EVENTO_ACEPTADO,
     ORIGEN_DIAN,
+    ORIGEN_INGEFACT,
+    PREFIJO_NUMERO_EVENTO,
     RESULTADO_CARGADA,
     RESULTADO_ERROR,
     RESULTADO_OMITIDA,
@@ -45,6 +47,7 @@ from src.domain.factura_recibida import (
     XmlFacturaRecibidaResponse,
     factura_recibida_cobrada,
     clasificar_filas_reporte,
+    es_numero_evento_ingefact,
     eventos_dian_nuevos,
     eventos_permitidos,
 )
@@ -336,7 +339,7 @@ class FacturaRecibidaService:
         con el consecutivo de Factura (verificado en Fase 4: reenviar el
         mismo `number` dos veces no dio conflicto), asi que no hace falta un
         contador atomico, basta con que sea unico en la practica."""
-        return f"EVT{uuid.uuid4().hex[:10].upper()}"
+        return f"{PREFIJO_NUMERO_EVENTO}{uuid.uuid4().hex[:10].upper()}"
 
     def _construir_payload_evento(
         self, empresa: Empresa, factura_recibida: FacturaRecibida, numero: str, data: CrearEventoReceptorRequest
@@ -389,6 +392,42 @@ class FacturaRecibidaService:
             raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavía no está habilitada para emitir documentos electrónicos. Escríbenos para activarla.")
         return empresa
 
+    def _recuperar_evento_dian(
+        self, empresa: Empresa, factura_recibida: FacturaRecibida, data: CrearEventoReceptorRequest
+    ) -> EventoReceptor | None:
+        """Tras un envio fallido o sin respuesta, mira si la DIAN ya tiene ese
+        evento y en ese caso lo guarda como aceptado, en vez de reportar un
+        fallo que llevaria al usuario a repetirlo. Si lo transmitio IngeFact
+        (se reconoce por el numero) descuenta cupo como cualquier otro.
+        Best-effort: si la consulta falla devuelve None y se reporta el error
+        original."""
+        try:
+            respuesta = self._alegra_client.get_invoice_events(factura_recibida.cufe)
+        except (AlegraApiError, AlegraTransientError) as exc:
+            logger.warning("No se pudo confirmar en la DIAN el evento de la factura %s: %s", factura_recibida.id, exc)
+            return None
+        registrados = {e.cude for e in factura_recibida.eventos if e.cude}
+        en_dian = next((e for e in eventos_dian_nuevos(respuesta, registrados) if e.tipo == data.tipo), None)
+        if en_dian is None:
+            return None
+
+        propio = es_numero_evento_ingefact(en_dian.numero)
+        evento = EventoReceptor(
+            factura_recibida_id=factura_recibida.id,
+            tipo=en_dian.tipo,
+            numero=en_dian.numero,
+            cude=en_dian.cude,
+            legal_status="ACCEPTED",
+            origen=ORIGEN_INGEFACT if propio else ORIGEN_DIAN,
+            **(_datos_solicitud(data) if propio else {}),
+            **({"creado": en_dian.fecha} if en_dian.fecha else {}),
+        )
+        self.db.add(evento)
+        self.db.commit()
+        if propio:
+            revisar_alerta_cuota_sin_romper(self.db, empresa.id)
+        return evento
+
     def enviar_evento(
         self, empresa: Empresa, factura_recibida: FacturaRecibida, data: CrearEventoReceptorRequest
     ) -> EventoReceptor:
@@ -400,13 +439,23 @@ class FacturaRecibidaService:
         try:
             respuesta = self._alegra_client.register_receiver_event(payload)
         except AlegraApiError as exc:
+            if recuperado := self._recuperar_evento_dian(empresa, factura_recibida, data):
+                return recuperado
             raise HTTPException(status.HTTP_400_BAD_REQUEST, map_alegra_error(exc.status_code, exc.body)) from exc
         except AlegraTransientError as exc:
+            # Sin respuesta no se sabe si la DIAN lo registro: se le pregunta.
+            if recuperado := self._recuperar_evento_dian(empresa, factura_recibida, data):
+                return recuperado
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, MENSAJE_ALEGRA_NO_RESPONDE) from exc
 
         event = respuesta.get("event") or {}
         government_response = event.get("governmentResponse") or {}
         legal_status = event.get("legalStatus")
+        if legal_status == "REJECTED":
+            # Puede ser el rechazo por repetido de un intento anterior que si
+            # llego a la DIAN aunque aqui no se recibio la respuesta.
+            if recuperado := self._recuperar_evento_dian(empresa, factura_recibida, data):
+                return recuperado
 
         evento = EventoReceptor(
             factura_recibida_id=factura_recibida.id,
@@ -414,14 +463,7 @@ class FacturaRecibidaService:
             numero=numero,
             legal_status=legal_status,
             cude=event.get("cude"),
-            claim_code=data.claim_code if data.tipo == TIPO_RECLAMO else None,
-            notas=data.notas,
-            generador_tipo_identificacion=data.generador.tipo_identificacion if data.generador else None,
-            generador_numero_identificacion=data.generador.numero_identificacion if data.generador else None,
-            generador_dv=data.generador.dv if data.generador else None,
-            generador_nombres=data.generador.nombres if data.generador else None,
-            generador_apellidos=data.generador.apellidos if data.generador else None,
-            generador_cargo=data.generador.cargo if data.generador else None,
+            **_datos_solicitud(data),
             notificaciones_dian=government_response.get("errorMessages") or None,
             razon_rechazo=(
                 map_government_response(government_response.get("code", ""), government_response.get("message") or "")
@@ -434,3 +476,18 @@ class FacturaRecibidaService:
         if legal_status in ESTADOS_EVENTO_ACEPTADO:
             revisar_alerta_cuota_sin_romper(self.db, empresa.id)
         return evento
+
+
+def _datos_solicitud(data: CrearEventoReceptorRequest) -> dict:
+    """Motivo y firmante del evento, tal como se guardan."""
+    generador = data.generador
+    return {
+        "claim_code": data.claim_code if data.tipo == TIPO_RECLAMO else None,
+        "notas": data.notas,
+        "generador_tipo_identificacion": generador.tipo_identificacion if generador else None,
+        "generador_numero_identificacion": generador.numero_identificacion if generador else None,
+        "generador_dv": generador.dv if generador else None,
+        "generador_nombres": generador.nombres if generador else None,
+        "generador_apellidos": generador.apellidos if generador else None,
+        "generador_cargo": generador.cargo if generador else None,
+    }

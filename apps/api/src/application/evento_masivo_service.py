@@ -39,7 +39,14 @@ class EventoMasivoService:
         self.db = db
         self._facturas = FacturaRecibidaService(db, alegra_client=alegra_client)
 
-    def candidatas(self, empresa_id: uuid.UUID, criterios: CriteriosEventoMasivoRequest) -> list[FacturaRecibida]:
+    def candidatas(
+        self,
+        empresa_id: uuid.UUID,
+        criterios: CriteriosEventoMasivoRequest,
+        factura_ids: list[uuid.UUID] | None = None,
+    ) -> list[FacturaRecibida]:
+        """Facturas que cumplen los criterios y admiten el evento. Con
+        `factura_ids` solo mira esas (una tanda), sin leer todo el rango."""
         query = (
             select(FacturaRecibida)
             .where(
@@ -53,6 +60,8 @@ class EventoMasivoService:
         )
         if criterios.proveedor_nit:
             query = query.where(FacturaRecibida.proveedor_nit == criterios.proveedor_nit)
+        if factura_ids is not None:
+            query = query.where(FacturaRecibida.id.in_(factura_ids))
         facturas = self.db.execute(query).scalars().all()
         return [f for f in facturas if criterios.tipo in eventos_permitidos(f.eventos)]
 
@@ -63,7 +72,7 @@ class EventoMasivoService:
         bloqueo = None
         if len(facturas) > MAX_FACTURAS_EVENTO_MASIVO:
             bloqueo = (
-                f"Son {len(facturas)} facturas y el máximo por envío es {MAX_FACTURAS_EVENTO_MASIVO}. "
+                f"Son {_miles(len(facturas))} facturas y el máximo por envío es {_miles(MAX_FACTURAS_EVENTO_MASIVO)}. "
                 "Acorta el rango de fechas o filtra por proveedor."
             )
         elif facturas:
@@ -84,7 +93,7 @@ class EventoMasivoService:
         despues, un fallo no detiene el resto: cada factura trae su propio
         resultado."""
         empresa = self._facturas.empresa_habilitada(empresa_id)
-        vigentes = {f.id: f for f in self.candidatas(empresa_id, data)}
+        vigentes = {f.id: f for f in self.candidatas(empresa_id, data, data.factura_ids)}
         validas = [vigentes[i] for i in data.factura_ids if i in vigentes]
         verificar_cupo_para(self.db, empresa_id, _documentos_necesarios(validas))
 
@@ -107,6 +116,10 @@ class EventoMasivoService:
                 motivo = registrado.razon_rechazo or MOTIVO_RECHAZO_GENERICO
                 resultados.append(_resultado(factura_id, factura, RESULTADO_EVENTO_FALLIDO, motivo))
         return resultados
+
+
+def _miles(cantidad: int) -> str:
+    return f"{cantidad:,}".replace(",", ".")
 
 
 def _documentos_necesarios(facturas: list[FacturaRecibida]) -> int:

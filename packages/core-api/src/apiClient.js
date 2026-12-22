@@ -103,16 +103,41 @@ export async function publicRequest(path, { method = "GET", body } = {}) {
   return data;
 }
 
+// El backend procesa un envio a la DIAN por empresa a la vez. Si esta ocupado
+// responde esta cabecera ANTES de hacer nada, asi que repetir es seguro.
+const CABECERA_CODIGO = "X-Ingefact-Error";
+const CODIGOS_OCUPADO = ["envio_en_curso", "envios_saturados"];
+// Menor que PAUSA_ENTRE_TANDAS_MS (evento en bloque): asi siempre cae un
+// intento en la pausa y un envio masivo no bloquea a los demas usuarios.
+export const REINTENTO_OCUPADO_MS = 700;
+const ESPERA_OCUPADO_MS = 60_000;
+
+const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const estaOcupado = (response) =>
+  !response.ok && CODIGOS_OCUPADO.includes(response.headers?.get(CABECERA_CODIGO));
+
+async function fetchEsperandoTurno(path, options, { esperaOcupadoMs = ESPERA_OCUPADO_MS, onOcupado }) {
+  const limite = Date.now() + esperaOcupadoMs;
+  let response = await doFetch(path, options);
+  while (estaOcupado(response) && Date.now() < limite) {
+    onOcupado?.();
+    await esperar(REINTENTO_OCUPADO_MS);
+    response = await doFetch(path, options);
+  }
+  return response;
+}
+
 /**
  * Llama a la API FastAPI. Si el access token expiró (401), intenta refrescar
- * la sesión una vez y reintenta la request original antes de rendirse.
+ * la sesión una vez y reintenta la request original antes de rendirse. Si hay
+ * otro envío a la DIAN en curso, espera su turno hasta `esperaOcupadoMs` y
+ * avisa con `onOcupado`.
  */
-export async function apiRequest(path, { method = "GET", body, headers } = {}) {
-  let response = await doFetch(path, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+export async function apiRequest(path, { method = "GET", body, headers, esperaOcupadoMs, onOcupado } = {}) {
+  const options = { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined };
+  const espera = { esperaOcupadoMs, onOcupado };
+  let response = await fetchEsperandoTurno(path, options, espera);
 
   if (response.status === 401) {
     const refreshed = await tryRefresh();
@@ -120,11 +145,7 @@ export async function apiRequest(path, { method = "GET", body, headers } = {}) {
       onSessionExpired();
       throw new Error("Sesion expirada.");
     }
-    response = await doFetch(path, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    response = await fetchEsperandoTurno(path, options, espera);
   }
 
   const data = await parseBody(response);
