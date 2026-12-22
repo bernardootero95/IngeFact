@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -53,6 +54,15 @@ class EventoDian:
     numero: str
     cude: str
     fecha: datetime | None
+
+
+# Numero que IngeFact le pone a cada evento que transmite.
+PREFIJO_NUMERO_EVENTO = "EVT"
+_NUMERO_EVENTO_INGEFACT = re.compile(rf"{PREFIJO_NUMERO_EVENTO}[0-9A-F]{{10}}")
+
+
+def es_numero_evento_ingefact(numero: str) -> bool:
+    return _NUMERO_EVENTO_INGEFACT.fullmatch(numero) is not None
 
 
 def _fecha_evento_dian(valor: str | None) -> datetime | None:

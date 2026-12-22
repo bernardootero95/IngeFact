@@ -6,6 +6,11 @@ import { TIPO_RECLAMO, validateClaimCode, validateGeneradorField } from "./pages
 export const TIPOS_EVENTO_MASIVO = ["030", "032", "033", "031"];
 // El backend acepta hasta 20 por tanda; tandas mas chicas dan un avance mas fluido.
 export const TAMANO_TANDA = 5;
+// Deja un hueco entre tandas para que otro envio de la empresa (una factura,
+// otro proceso masivo) tome su turno. Mayor que REINTENTO_OCUPADO_MS.
+export const PAUSA_ENTRE_TANDAS_MS = 1000;
+// Cuanto espera una tanda si hay otro envio en curso antes de darse por fallida.
+export const ESPERA_OCUPADO_MS = 10 * 60_000;
 
 export const CAMPOS_GENERADOR = ["tipo_identificacion", "numero_identificacion", "nombres", "apellidos", "cargo"];
 
@@ -115,6 +120,13 @@ export function resultadosDeTandaFallida(facturas, mensaje) {
     resultado: "fallido",
     mensaje,
   }));
+}
+
+// Las fallidas de un envio, con la forma que espera el envio por tandas.
+export function facturasParaReintentar(resultados) {
+  return resultados
+    .filter((r) => r.resultado === "fallido")
+    .map((r) => ({ id: r.factura_id, numero: r.numero, proveedor_nombre: r.proveedor_nombre }));
 }
 
 export function contarResultadosEvento(resultados) {

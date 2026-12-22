@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { configureApiClient, apiRequest, publicRequest } from "./apiClient.js";
 
 function jsonResponse(status, body) {
@@ -144,5 +144,45 @@ describe("publicRequest", () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+  });
+});
+
+describe("apiRequest con otro envío a la DIAN en curso", () => {
+  const ocupado = () => ({
+    ...jsonResponse(409, { detail: "Hay otro envío" }),
+    headers: new Headers({ "X-Ingefact-Error": "envio_en_curso" }),
+  });
+  let fetchMock;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    configureApiClient({ apiUrl: "http://api.test", getAccessToken: () => "t", getRefreshToken: () => "r" });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("espera su turno, avisa y termina bien", async () => {
+    fetchMock.mockResolvedValueOnce(ocupado()).mockResolvedValueOnce(jsonResponse(200, { ok: true }));
+    const onOcupado = vi.fn();
+    const promesa = apiRequest("/x", { method: "POST", body: { a: 1 }, onOcupado });
+    await vi.runAllTimersAsync();
+    expect(await promesa).toEqual({ ok: true });
+    expect(onOcupado).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[1]).toEqual(fetchMock.mock.calls[0]);
+  });
+
+  it("se rinde al agotar la espera", async () => {
+    fetchMock.mockImplementation(async () => ocupado());
+    const promesa = expect(apiRequest("/x", { esperaOcupadoMs: 2000 })).rejects.toThrow("Hay otro envío");
+    await vi.runAllTimersAsync();
+    await promesa;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("no repite un 409 de negocio", async () => {
+    fetchMock.mockResolvedValue({ ...jsonResponse(409, { detail: "Ya enviada" }), headers: new Headers() });
+    await expect(apiRequest("/x")).rejects.toThrow("Ya enviada");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

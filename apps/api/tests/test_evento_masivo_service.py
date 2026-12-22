@@ -18,6 +18,7 @@ from src.domain.evento_masivo import (
 from src.infrastructure.db.models import EventoReceptor, FacturaRecibida, Suscripcion, UsuarioEmpresa
 from tests.test_factura_recibida_service import (
     NIT_PROVEEDOR,
+    SIN_EVENTOS_DIAN,
     _crear_empresa,
     _generador,
     _respuesta_evento,
@@ -33,6 +34,11 @@ class _FakeAlegra:
     def __init__(self, *respuestas):
         self._respuestas = list(respuestas) or [_respuesta_evento()]
         self.payloads = []
+
+        self.eventos_dian = SIN_EVENTOS_DIAN
+
+    def get_invoice_events(self, cufe: str) -> dict:
+        return self.eventos_dian
 
     def register_receiver_event(self, payload: dict) -> dict:
         self.payloads.append(payload)
@@ -322,6 +328,62 @@ def test_emitir_reporta_cada_fallo_con_su_motivo_y_sigue(db_session):
     assert resultados[0].mensaje  # razon de rechazo mapeada de la DIAN
     assert "no está respondiendo" in resultados[1].mensaje
     assert resultados[2].mensaje is None
+
+
+def _evento_en_dian(numero, tipo="030") -> dict:
+    return {
+        "statusCode": "00",
+        "events": [
+            {
+                "responseCode": tipo,
+                "effectiveTime": "2026-09-28 22:59:30",
+                "documentReference": {"number": numero, "uuid": "cude-dian"},
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize("fallo", [AlegraTransientError("timeout"), _respuesta_evento("REJECTED")])
+def test_emitir_da_por_aplicado_un_evento_que_la_dian_si_registro(db_session, fallo):
+    """Sin respuesta (o rechazado por repetido) pero ya registrado en la DIAN:
+    se guarda como aceptado y descuenta, porque lo transmitio IngeFact."""
+    empresa = _crear_empresa(db_session)
+    factura = _factura(db_session, empresa, "F1")
+    service, fake = _servicio(db_session, fallo)
+    fake.eventos_dian = _evento_en_dian("EVT0123456789")
+
+    resultados = service.emitir(empresa.id, _emitir([factura]))
+
+    assert [r.resultado for r in resultados] == ["aceptado"]
+    evento = db_session.query(EventoReceptor).filter_by(factura_recibida_id=factura.id).one()
+    assert (evento.cude, evento.origen, evento.generador_cargo) == ("cude-dian", "ingefact", "Contador")
+    suscripcion = db_session.query(Suscripcion).filter_by(empresa_id=empresa.id).one()
+    assert contar_documentos_usados(db_session, suscripcion) == 1
+
+
+def test_emitir_no_cobra_un_evento_que_se_registro_por_fuera(db_session):
+    empresa = _crear_empresa(db_session)
+    factura = _factura(db_session, empresa, "F1")
+    service, fake = _servicio(db_session, _respuesta_evento("REJECTED"))
+    fake.eventos_dian = _evento_en_dian("ACUSE-77")
+
+    assert service.emitir(empresa.id, _emitir([factura]))[0].resultado == "aceptado"
+    suscripcion = db_session.query(Suscripcion).filter_by(empresa_id=empresa.id).one()
+    assert contar_documentos_usados(db_session, suscripcion) == 0
+
+
+def test_emitir_otro_tipo_de_evento_en_la_dian_no_cuenta_como_aplicado(db_session):
+    empresa = _crear_empresa(db_session)
+    factura = _factura(db_session, empresa, "F1")
+    service, fake = _servicio(db_session, AlegraTransientError("timeout"))
+    fake.eventos_dian = _evento_en_dian("EVT0123456789", tipo="032")
+
+    assert service.emitir(empresa.id, _emitir([factura]))[0].resultado == "fallido"
+
+
+def test_el_navegador_puede_leer_la_cabecera_de_envio_en_curso(api_client):
+    respuesta = api_client.get("/api/v1/tenant/facturas-recibidas", headers={"Origin": "http://localhost:3001"})
+    assert respuesta.headers["access-control-expose-headers"] == "X-Ingefact-Error"
 
 
 def test_emitir_no_envia_a_facturas_que_ya_no_admiten_el_evento(db_session):

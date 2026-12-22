@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { REINTENTO_OCUPADO_MS } from "@ingefact/core-api";
 import {
   contarResultadosEvento,
+  PAUSA_ENTRE_TANDAS_MS,
+  facturasParaReintentar,
   criteriosPayload,
   hayErrores,
   normalizarNit,
@@ -75,6 +78,18 @@ describe("evento en bloque: payloads y resultados", () => {
     expect(payload.claim_code).toBe("02");
     expect(payload.notas).toBeNull();
     expect(tandaPayload({ ...criterios, tipo: "030" }, ["a"], GENERADOR, "02", "x").claim_code).toBeUndefined();
+  });
+
+  it("reintenta solo las fallidas", () => {
+    const resultados = [
+      { factura_id: "1", numero: "F1", proveedor_nombre: "P", resultado: "fallido", mensaje: "x" },
+      { factura_id: "2", numero: "F2", proveedor_nombre: "P", resultado: "aceptado", mensaje: null },
+    ];
+    expect(facturasParaReintentar(resultados)).toEqual([{ id: "1", numero: "F1", proveedor_nombre: "P" }]);
+  });
+
+  it("la pausa entre tandas deja entrar a quien espera turno", () => {
+    expect(PAUSA_ENTRE_TANDAS_MS).toBeGreaterThan(REINTENTO_OCUPADO_MS);
   });
 
   it("parte en tandas y cuenta resultados", () => {

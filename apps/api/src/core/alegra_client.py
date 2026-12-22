@@ -21,7 +21,7 @@ class AlegraApiError(Exception):
 
 
 class AlegraTransientError(Exception):
-    """Error transitorio (timeout, 5xx) -- candidato a reintento con backoff."""
+    """Error transitorio (timeout, corte de red, 5xx) -- candidato a reintento con backoff."""
 
 
 class AlegraClient:
@@ -47,7 +47,9 @@ class AlegraClient:
     def _request(self, method: str, path: str, **kwargs) -> dict:
         try:
             resp = httpx.request(method, f"{self._base_url}{path}", headers=self._headers, timeout=30, **kwargs)
-        except httpx.TimeoutException as exc:
+        except httpx.TransportError as exc:
+            # Timeout, conexion cortada o rechazada: sin esto un corte de red
+            # salia como 500 y tumbaba el resto de la tanda en un envio masivo.
             raise AlegraTransientError(str(exc)) from exc
 
         if resp.status_code >= 500:
