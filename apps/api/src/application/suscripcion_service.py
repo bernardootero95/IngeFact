@@ -44,8 +44,12 @@ def contar_documentos_usados(db: Session, suscripcion: Suscripcion, hasta: datet
     periodo (hallazgo real: un documento enviado entre las 7pm y la
     medianoche hora Colombia del dia de fecha_fin quedaba fuera del
     conteo). Se combinan en America/Bogota; la comparacion contra
-    fecha_envio (datetime aware en UTC) es correcta sin importar la zona."""
-    inicio = datetime.combine(suscripcion.fecha_inicio, time.min, tzinfo=ZONA_HORARIA_COLOMBIA)
+    fecha_envio (datetime aware en UTC) es correcta sin importar la zona. Tras una renovacion se cuenta desde su
+    hora exacta (inicio_conteo): lo enviado antes ese mismo dia ya se
+    desconto del paquete anterior."""
+    inicio = suscripcion.inicio_conteo or datetime.combine(
+        suscripcion.fecha_inicio, time.min, tzinfo=ZONA_HORARIA_COLOMBIA
+    )
     fin = datetime.combine(suscripcion.fecha_fin, time.max, tzinfo=ZONA_HORARIA_COLOMBIA)
     if hasta is not None:
         # Corte opcional: documentos usados hasta un instante (ej. al 1ro de
