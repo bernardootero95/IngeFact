@@ -19,7 +19,7 @@ CLAIM_CODES = ("01", "02", "03", "04")
 # Tope de facturas por aplicacion en bloque; el cliente las envia en tandas
 # de hasta MAX_FACTURAS_POR_ENVIO para mostrar el avance (mismo criterio que
 # la carga masiva de facturas).
-MAX_FACTURAS_EVENTO_MASIVO = 200
+MAX_FACTURAS_EVENTO_MASIVO = 1000
 MAX_FACTURAS_POR_ENVIO = 20
 
 RESULTADO_EVENTO_ACEPTADO = "aceptado"
