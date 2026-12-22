@@ -5,7 +5,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, field_validator, model_validator
 
 from src.core.factura_ubl_parser import FORMA_PAGO_CREDITO, FORMA_PAGO_LABELS
-from src.core.reporte_dian_parser import normalizar_texto
+from src.core.reporte_dian_parser import MAX_BYTES_EXCEL_REPORTE, normalizar_texto
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA
 
 TIPOS_EVENTO_RECEPTOR = ("030", "031", "032", "033", "034")
@@ -332,7 +332,7 @@ class XmlFacturaRecibidaResponse(BaseModel):
 
 # El Excel llega en base64 dentro del JSON (mismo criterio que el logo de la
 # empresa) para no sumar multipart al API.
-MAX_BYTES_REPORTE_DIAN = 5 * 1024 * 1024
+MAX_BYTES_REPORTE_DIAN = MAX_BYTES_EXCEL_REPORTE
 MAX_CUFES_POR_LOTE = 20
 
 MOTIVO_NO_ES_FACTURA = "No son facturas (notas, nómina, documentos soporte y otros)"
@@ -399,16 +399,18 @@ class LeerReporteDianRequest(BaseModel):
 
     @field_validator("nombre_archivo")
     @classmethod
-    def es_excel(cls, v: str) -> str:
-        if not v.lower().endswith(".xlsx"):
-            raise ValueError("Sube el reporte en Excel (.xlsx) tal como lo descargas de la DIAN.")
+    def es_excel_o_zip(cls, v: str) -> str:
+        if not v.lower().endswith((".xlsx", ".zip")):
+            raise ValueError("Sube el reporte tal como lo descargas de la DIAN (.zip) o el Excel que trae (.xlsx).")
         return v
 
     @field_validator("contenido_base64")
     @classmethod
     def tamano_valido(cls, v: str) -> str:
         if len(v) * 3 // 4 > MAX_BYTES_REPORTE_DIAN:
-            raise ValueError("El archivo pesa más de 5 MB. Descarga el reporte por un rango de fechas más corto.")
+            raise ValueError(
+                f"El archivo pesa más de {MAX_BYTES_REPORTE_DIAN // (1024 * 1024)} MB. Descarga el reporte por un rango de fechas más corto."
+            )
         return v
 
 

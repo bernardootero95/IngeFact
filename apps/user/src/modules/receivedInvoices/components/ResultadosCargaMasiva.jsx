@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { RESULTADO_BADGE, RESULTADO_LABELS, contarResultados, plural } from "../cargaMasiva";
+import { RESULTADO_BADGE, RESULTADO_LABELS, MAX_FILAS_VISIBLES, contarResultados, plural, resultadosVisibles } from "../cargaMasiva";
 
 /** Avance de la carga y resultado de cada factura a medida que llega. */
 export default function ResultadosCargaMasiva({ candidatas, resultados, cargando }) {
@@ -50,7 +50,7 @@ export default function ResultadosCargaMasiva({ candidatas, resultados, cargando
               </tr>
             </thead>
             <tbody className="divide-y divide-neutralCustom-100">
-              {resultados.map((r) => {
+              {resultadosVisibles(resultados, cargando).map((r) => {
                 const candidata = porCufe.get(r.cufe);
                 return (
                   <tr key={r.cufe}>
@@ -76,6 +76,13 @@ export default function ResultadosCargaMasiva({ candidatas, resultados, cargando
             </tbody>
           </table>
         </div>
+      )}
+      {procesadas > MAX_FILAS_VISIBLES && (
+        <p className="text-xs text-neutralCustom-500">
+          {cargando
+            ? `Se muestran las últimas ${MAX_FILAS_VISIBLES}.`
+            : `Se muestran ${MAX_FILAS_VISIBLES} de ${procesadas}, primero las que no se cargaron.`}
+        </p>
       )}
     </div>
   );

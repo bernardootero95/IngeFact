@@ -1,11 +1,27 @@
 import { useId, useRef, useState } from "react";
 import { Button, FieldError, fieldA11y } from "@ingefact/ui";
 
+const TIPOS_MIME = {
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".zip": "application/zip,application/x-zip-compressed",
+};
+const SOLO_EXCEL = [".xlsx"];
+
 /**
  * Zona para elegir un archivo de Excel: se puede arrastrar el archivo o usar
- * el botón (alternativa sin arrastre, WCAG 2.5.7).
+ * el botón (alternativa sin arrastre, WCAG 2.5.7). `extensiones` suma otros
+ * formatos en los que puede venir el Excel, p. ej. ".zip".
  */
-export default function SelectorExcel({ onArchivo, error, ocupado, titulo, etiqueta, textoOcupado, maxMb }) {
+export default function SelectorExcel({
+  onArchivo,
+  error,
+  ocupado,
+  titulo,
+  etiqueta,
+  textoOcupado,
+  maxMb,
+  extensiones = SOLO_EXCEL,
+}) {
   const inputId = useId();
   const inputRef = useRef(null);
   const [arrastrando, setArrastrando] = useState(false);
@@ -47,13 +63,13 @@ export default function SelectorExcel({ onArchivo, error, ocupado, titulo, etiqu
         </svg>
         <div>
           <p className="text-sm font-medium text-neutralCustom-800">{titulo}</p>
-          <p className="text-xs text-neutralCustom-500">Archivo .xlsx de máximo {maxMb} MB</p>
+          <p className="text-xs text-neutralCustom-500">Archivo {extensiones.join(" o ")} de máximo {maxMb} MB</p>
         </div>
         <input
           ref={inputRef}
           id={inputId}
           type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          accept={extensiones.flatMap((ext) => [ext, TIPOS_MIME[ext]]).join(",")}
           onChange={(e) => {
             elegir(e.target.files?.[0]);
             e.target.value = "";

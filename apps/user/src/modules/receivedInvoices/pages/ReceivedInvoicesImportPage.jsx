@@ -9,6 +9,7 @@ import { leerComoBase64 } from "../../../utils/archivos";
 import ResumenReporteDian from "../components/ResumenReporteDian";
 import ResultadosCargaMasiva from "../components/ResultadosCargaMasiva";
 import {
+  EXTENSIONES_REPORTE,
   MAX_MB_REPORTE,
   contarResultados,
   partirEnLotes,
@@ -106,8 +107,8 @@ export default function ReceivedInvoicesImportPage() {
               <>
                 <div className="space-y-2 text-sm text-neutralCustom-600">
                   <p>
-                    En el portal de facturación de la DIAN, descarga en Excel el reporte de documentos del periodo y
-                    súbelo aquí.
+                    En el portal de facturación de la DIAN, descarga el reporte de documentos del periodo y súbelo aquí
+                    tal como llega, sin descomprimirlo.
                   </p>
                   <p className="text-xs text-neutralCustom-500">
                     Solo se cargan las facturas electrónicas a crédito emitidas a tu empresa. Las notas, la nómina, los
@@ -119,8 +120,9 @@ export default function ReceivedInvoicesImportPage() {
                   onArchivo={handleArchivo}
                   error={archivoError}
                   ocupado={leyendo}
-                  titulo="Arrastra aquí el Excel del reporte"
-                  etiqueta="Reporte de documentos de la DIAN en Excel"
+                  titulo="Arrastra aquí el reporte de la DIAN"
+                  etiqueta="Reporte de documentos de la DIAN, comprimido o en Excel"
+                  extensiones={EXTENSIONES_REPORTE}
                   textoOcupado="Leyendo el reporte..."
                   maxMb={MAX_MB_REPORTE}
                 />
