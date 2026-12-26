@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 from fastapi import HTTPException
@@ -463,3 +463,21 @@ def test_emitir_por_http_sin_token_es_rechazado(api_client):
     response = api_client.post("/api/v1/tenant/facturas-recibidas/eventos-masivos/emitir", json={})
 
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize("tipo", ["033", "031"])
+def test_las_aceptadas_tacitamente_no_entran_en_el_bloque(db_session, tipo):
+    empresa = _crear_empresa(db_session)
+    recibida = [("030", "ACCEPTED"), ("032", "ACCEPTED")]
+    vencida = _factura(db_session, empresa, "F1", eventos=recibida)
+    vigente = _factura(db_session, empresa, "F2", eventos=recibida)
+    for evento in vencida.eventos:
+        evento.creado = datetime(2026, 1, 27, 15, 0, tzinfo=timezone.utc)
+    db_session.commit()
+    service, fake = _servicio(db_session)
+
+    assert [f.id for f in service.validar(empresa.id, _criterios(tipo)).facturas] == [str(vigente.id)]
+
+    resultados = service.emitir(empresa.id, _emitir([vencida, vigente], tipo=tipo, claim_code="01"))
+    assert [r.resultado for r in resultados] == ["fallido", "aceptado"]
+    assert [p["uuid"] for p in fake.payloads] == [vigente.cufe]

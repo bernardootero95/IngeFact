@@ -1,13 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { IconButton } from "@ingefact/ui";
-import { ACCIONES_EVENTO } from "../eventos";
-
-const MOTIVO_DESHABILITADO = {
-  "030": "Acuse de recibo: ya registrado",
-  "032": "Recibo de mercancía: primero registra el acuse de recibo",
-  "033": "Aceptar: primero registra el recibo de la mercancía",
-  "031": "Rechazar: primero registra el recibo de la mercancía",
-};
+import { ACCIONES_EVENTO, motivoDeshabilitado } from "../eventos";
 
 const ICONOS = {
   // Sobre abierto: la factura llego.
@@ -26,7 +19,7 @@ const ICONOS = {
  * (`eventosPermitidos`). Cada uno lleva al detalle con ese evento elegido,
  * donde se completan los datos que la DIAN exige.
  */
-export default function EventoActions({ facturaId, eventosPermitidos }) {
+export default function EventoActions({ facturaId, estado, eventosPermitidos }) {
   const navigate = useNavigate();
 
   return (
@@ -36,7 +29,7 @@ export default function EventoActions({ facturaId, eventosPermitidos }) {
         return (
           <IconButton
             key={accion.tipo}
-            title={habilitado ? accion.label : MOTIVO_DESHABILITADO[accion.tipo]}
+            title={habilitado ? accion.label : motivoDeshabilitado(accion.tipo, estado)}
             variant={accion.peligro ? "danger" : "default"}
             disabled={!habilitado}
             onClick={() => navigate(`/received-invoices/${facturaId}?evento=${accion.tipo}`)}

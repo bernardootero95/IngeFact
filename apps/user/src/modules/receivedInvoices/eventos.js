@@ -12,6 +12,7 @@ export const ESTADO_BADGE = {
   factura_recibida: "bg-sky-50 text-sky-700",
   mercancia_recibida: "bg-fiscal-warning/10 text-amber-700",
   aceptada: "bg-brand-50 text-brand-600",
+  aceptada_tacita: "bg-brand-50 text-brand-600",
   rechazada: "bg-fiscal-danger/10 text-fiscal-danger",
 };
 
@@ -20,6 +21,27 @@ export const LEGAL_STATUS_BADGE = {
   ACCEPTED_WITH_OBSERVATIONS: "bg-fiscal-warning/10 text-amber-700",
   REJECTED: "bg-fiscal-danger/10 text-fiscal-danger",
 };
+
+const MOTIVO_DESHABILITADO = {
+  "030": "Acuse de recibo: ya registrado",
+  "032": "Recibo de mercancía: primero registra el acuse de recibo",
+  "033": "Aceptar: primero registra el recibo de la mercancía",
+  "031": "Rechazar: primero registra el recibo de la mercancía",
+};
+
+export const ESTADO_ACEPTADA_TACITA = "aceptada_tacita";
+
+export function motivoDeshabilitado(tipo, estado) {
+  if (estado === ESTADO_ACEPTADA_TACITA) return `${accionPorTipo(tipo).label}: la factura ya quedó aceptada tácitamente`;
+  return MOTIVO_DESHABILITADO[tipo];
+}
+
+export function mensajeProcesoTerminado(estado, estadoLabel) {
+  if (estado === ESTADO_ACEPTADA_TACITA) {
+    return "Esta factura quedó aceptada tácitamente: pasaron los 3 días hábiles desde el recibo de la mercancía sin que se aceptara o rechazara. Ya no se puede aceptar ni rechazar ante la DIAN.";
+  }
+  return `El proceso de esta factura terminó: ${estadoLabel.toLowerCase()}.`;
+}
 
 export function accionPorTipo(tipo) {
   return ACCIONES_EVENTO.find((a) => a.tipo === tipo) || null;
@@ -36,6 +58,12 @@ export function mensajeSincronizacion(nuevos) {
   return nuevos === 1
     ? "Se trajo 1 evento que la factura ya tenía en la DIAN."
     : `Se trajeron ${nuevos} eventos que la factura ya tenía en la DIAN.`;
+}
+
+// La razon del rechazo suele ser un titulo generico ("Documento con errores en
+// campos mandatorios."); la causa concreta viene en estas notificaciones.
+export function detalleDian(notificaciones) {
+  return (notificaciones || []).map((n) => (typeof n === "string" ? n : n?.message || JSON.stringify(n)));
 }
 
 export const formatCOP = (value) =>

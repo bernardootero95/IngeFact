@@ -14,7 +14,7 @@ import EstadoBadge from "../components/EstadoBadge";
 import DescargarXmlButton from "../components/DescargarXmlButton";
 import HistorialEventos from "../components/HistorialEventos";
 import RegistrarEventoForm from "../components/RegistrarEventoForm";
-import { mensajeSincronizacion, tipoInicial } from "../eventos";
+import { mensajeProcesoTerminado, mensajeSincronizacion, tipoInicial } from "../eventos";
 
 function Layout({ children }) {
   return (
@@ -146,7 +146,7 @@ export default function ReceivedInvoiceDetailPage() {
               />
             ) : (
               <p className="text-sm text-neutralCustom-600 bg-white border border-neutralCustom-100 rounded-brand-lg p-4">
-                El proceso de esta factura terminó: {factura.estado_label.toLowerCase()}.
+                {mensajeProcesoTerminado(factura.estado, factura.estado_label)}
               </p>
             )}
 

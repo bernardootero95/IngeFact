@@ -1,12 +1,13 @@
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from pydantic import BaseModel, field_validator, model_validator
 
+from src.core.dias_habiles import sumar_dias_habiles
 from src.core.factura_ubl_parser import FORMA_PAGO_CREDITO, FORMA_PAGO_LABELS
 from src.core.reporte_dian_parser import MAX_BYTES_EXCEL_REPORTE, normalizar_texto
-from src.core.tiempo import ZONA_HORARIA_COLOMBIA
+from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
 
 TIPOS_EVENTO_RECEPTOR = ("030", "031", "032", "033", "034")
 
@@ -102,18 +103,24 @@ def eventos_dian_nuevos(respuesta: dict, cudes_registrados: set[str]) -> list[Ev
 # Estado de la factura segun los eventos que la DIAN ya acepto. Orden RADIAN
 # (Res. 000085/2022): acuse (030) -> recibo del bien (032) -> aceptacion
 # (033) o reclamo (031). La aceptacion tacita (034) la registra el emisor, no
-# el receptor, pero si llega a existir cuenta como aceptada.
+# el receptor. Si el receptor no acepta ni reclama en los 3 dias habiles
+# siguientes al recibo del bien, la factura queda aceptada tacitamente (art.
+# 773 C. de Comercio) y la DIAN ya no recibe 033 ni 031, exista o no el 034.
 ESTADO_SIN_EVENTO = "sin_evento"
 ESTADO_FACTURA_RECIBIDA = "factura_recibida"
 ESTADO_MERCANCIA_RECIBIDA = "mercancia_recibida"
 ESTADO_ACEPTADA = "aceptada"
+ESTADO_ACEPTADA_TACITA = "aceptada_tacita"
 ESTADO_RECHAZADA = "rechazada"
+
+DIAS_HABILES_PARA_RESPONDER = 3
 
 ESTADO_LABELS = {
     ESTADO_SIN_EVENTO: "Sin evento",
     ESTADO_FACTURA_RECIBIDA: "Factura recibida",
     ESTADO_MERCANCIA_RECIBIDA: "Mercancía recibida",
     ESTADO_ACEPTADA: "Factura aceptada",
+    ESTADO_ACEPTADA_TACITA: "Aceptada tácitamente",
     ESTADO_RECHAZADA: "Factura rechazada",
 }
 
@@ -122,19 +129,37 @@ EVENTOS_PERMITIDOS_POR_ESTADO = {
     ESTADO_FACTURA_RECIBIDA: (TIPO_RECIBO_BIEN,),
     ESTADO_MERCANCIA_RECIBIDA: (TIPO_ACEPTACION_EXPRESA, TIPO_RECLAMO),
     ESTADO_ACEPTADA: (),
+    ESTADO_ACEPTADA_TACITA: (),
     ESTADO_RECHAZADA: (),
 }
 
 
+def plazo_respuesta_vencido(recibos_bien, hoy: date) -> bool:
+    """True cuando ya paso el ultimo dia para aceptar o reclamar, contado
+    desde el primer recibo del bien (032) aceptado por la DIAN."""
+    fechas = [
+        # Sin zona horaria el valor esta en UTC (asi lo guarda la BD).
+        (e.creado if e.creado.tzinfo else e.creado.replace(tzinfo=timezone.utc)).astimezone(ZONA_HORARIA_COLOMBIA)
+        for e in recibos_bien
+    ]
+    return hoy > sumar_dias_habiles(min(fechas).date(), DIAS_HABILES_PARA_RESPONDER)
+
+
 def calcular_estado(eventos) -> str:
     """Solo cuentan los eventos que la DIAN acepto: uno rechazado no avanza
-    el flujo y el usuario puede volver a intentarlo."""
+    el flujo y el usuario puede volver a intentarlo. La aceptacion tacita por
+    plazo vencido se deduce aqui; no se guarda ni se transmite nada."""
     aceptados = {e.tipo for e in eventos if e.legal_status in ESTADOS_EVENTO_ACEPTADO}
-    if aceptados & {TIPO_ACEPTACION_EXPRESA, TIPO_ACEPTACION_TACITA}:
+    if TIPO_ACEPTACION_EXPRESA in aceptados:
         return ESTADO_ACEPTADA
+    if TIPO_ACEPTACION_TACITA in aceptados:
+        return ESTADO_ACEPTADA_TACITA
     if TIPO_RECLAMO in aceptados:
         return ESTADO_RECHAZADA
     if TIPO_RECIBO_BIEN in aceptados:
+        recibos = [e for e in eventos if e.tipo == TIPO_RECIBO_BIEN and e.legal_status in ESTADOS_EVENTO_ACEPTADO]
+        if plazo_respuesta_vencido(recibos, hoy_colombia()):
+            return ESTADO_ACEPTADA_TACITA
         return ESTADO_MERCANCIA_RECIBIDA
     if TIPO_ACUSE in aceptados:
         return ESTADO_FACTURA_RECIBIDA
@@ -281,9 +306,10 @@ def _campos_comunes(factura_recibida) -> dict:
         "estado_label": ESTADO_LABELS[estado],
         "eventos_permitidos": list(EVENTOS_PERMITIDOS_POR_ESTADO[estado]),
         # Un evento REJECTED no cambia el estado; se muestra para que el
-        # usuario sepa por que su ultimo intento no avanzo.
+        # usuario sepa por que su ultimo intento no avanzo. Con aceptacion
+        # tacita ya no hay nada que reintentar (sigue en el historial).
         "ultimo_evento_rechazado": (
-            ultimo is not None and ultimo.legal_status not in ESTADOS_EVENTO_ACEPTADO
+            estado != ESTADO_ACEPTADA_TACITA and ultimo is not None and ultimo.legal_status not in ESTADOS_EVENTO_ACEPTADO
         ),
     }
 

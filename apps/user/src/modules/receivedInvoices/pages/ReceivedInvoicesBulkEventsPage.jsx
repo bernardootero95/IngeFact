@@ -38,7 +38,7 @@ function ResumenValidacion({ validacion }) {
   if (validacion.cantidad === 0) {
     return (
       <p role="status" className="p-3 bg-neutralCustom-50 border border-neutralCustom-100 text-sm rounded-brand-md">
-        Ninguna factura cumple los criterios o todas ya tienen este evento (o uno posterior).
+        Ninguna factura cumple los criterios, o todas ya tienen este evento (o uno posterior) o quedaron aceptadas tácitamente.
       </p>
     );
   }
