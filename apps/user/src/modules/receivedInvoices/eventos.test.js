@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCIONES_EVENTO, accionPorTipo, mensajeProcesoTerminado, mensajeSincronizacion, motivoDeshabilitado, tipoInicial } from "./eventos.js";
+import { ACCIONES_EVENTO, accionPorTipo, detalleDian, mensajeProcesoTerminado, mensajeSincronizacion, motivoDeshabilitado, tipoInicial } from "./eventos.js";
 
 describe("eventos de facturas recibidas", () => {
   it("sigue el orden acuse -> recibo -> aceptar/rechazar", () => {
@@ -23,6 +23,15 @@ describe("eventos de facturas recibidas", () => {
     expect(motivoDeshabilitado("033", "factura_recibida")).toMatch(/primero registra/);
     expect(mensajeProcesoTerminado("aceptada_tacita", "Aceptada tácitamente")).toMatch(/3 días hábiles/);
     expect(mensajeProcesoTerminado("rechazada", "Factura rechazada")).toMatch(/factura rechazada/);
+  });
+
+  it("detalleDian acepta textos, objetos y eventos sin notificaciones", () => {
+    expect(detalleDian(["Regla: DC24c, Rechazo", { message: "Otra" }, { code: "X" }])).toEqual([
+      "Regla: DC24c, Rechazo",
+      "Otra",
+      '{"code":"X"}',
+    ]);
+    expect(detalleDian(null)).toEqual([]);
   });
 
   it("mensajeSincronizacion dice cuántos eventos se trajeron de la DIAN", () => {

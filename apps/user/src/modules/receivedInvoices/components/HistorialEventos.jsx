@@ -1,10 +1,31 @@
-import { LEGAL_STATUS_BADGE } from "../eventos";
+import { LEGAL_STATUS_BADGE, detalleDian } from "../eventos";
 
 const LEGAL_STATUS_LABEL = {
   ACCEPTED: "Aceptado por la DIAN",
   ACCEPTED_WITH_OBSERVATIONS: "Aceptado con observaciones",
   REJECTED: "Rechazado por la DIAN",
 };
+
+function DetalleDian({ evento }) {
+  const detalle = detalleDian(evento.notificaciones_dian);
+  if (detalle.length === 0) return null;
+  return (
+    <div
+      className={`mt-2 p-3 border text-sm rounded-brand-md break-words ${
+        evento.legal_status === "REJECTED"
+          ? "bg-red-50 border-fiscal-danger text-fiscal-danger"
+          : "bg-amber-50 border-amber-300 text-amber-700"
+      }`}
+    >
+      <p className="font-medium mb-1">Detalle de la DIAN</p>
+      <ul className="list-disc list-inside space-y-0.5">
+        {detalle.map((texto, index) => (
+          <li key={index}>{texto}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export default function HistorialEventos({ eventos }) {
   if (eventos.length === 0) {
@@ -41,6 +62,7 @@ export default function HistorialEventos({ eventos }) {
             )}
           </div>
           {evento.razon_rechazo && <p className="text-sm text-fiscal-danger mt-2">{evento.razon_rechazo}</p>}
+          <DetalleDian evento={evento} />
           {evento.notas && <p className="text-xs text-neutralCustom-600 mt-2">{evento.notas}</p>}
           {evento.cude && <p className="text-xs text-neutralCustom-500 mt-1 font-mono break-all">CUDE: {evento.cude}</p>}
         </li>

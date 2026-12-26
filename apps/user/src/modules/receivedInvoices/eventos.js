@@ -60,5 +60,11 @@ export function mensajeSincronizacion(nuevos) {
     : `Se trajeron ${nuevos} eventos que la factura ya tenía en la DIAN.`;
 }
 
+// La razon del rechazo suele ser un titulo generico ("Documento con errores en
+// campos mandatorios."); la causa concreta viene en estas notificaciones.
+export function detalleDian(notificaciones) {
+  return (notificaciones || []).map((n) => (typeof n === "string" ? n : n?.message || JSON.stringify(n)));
+}
+
 export const formatCOP = (value) =>
   new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(value);
