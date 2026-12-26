@@ -24,6 +24,7 @@ from src.core.factura_ubl_parser import (
 )
 from src.core.reporte_dian_parser import ReporteDianInvalido, parsear_reporte_dian
 from src.domain.factura_recibida import (
+    ESTADO_ACEPTADA_TACITA,
     ESTADOS_EVENTO_ACEPTADO,
     ORIGEN_DIAN,
     ORIGEN_INGEFACT,
@@ -45,6 +46,7 @@ from src.domain.factura_recibida import (
     OmitidasPorMotivoResponse,
     ResultadoCargaFacturaResponse,
     XmlFacturaRecibidaResponse,
+    calcular_estado,
     factura_recibida_cobrada,
     clasificar_filas_reporte,
     es_numero_evento_ingefact,
@@ -59,6 +61,9 @@ MENSAJE_ALEGRA_NO_RESPONDE = (
     "El servicio de facturación electrónica no está respondiendo en este momento. Intenta de nuevo en unos minutos."
 )
 MENSAJE_ORDEN_GENERICO = "Ese evento no se puede registrar en el estado actual de la factura."
+MENSAJE_ACEPTADA_TACITA = (
+    "Esta factura ya quedó aceptada tácitamente: pasaron los 3 días hábiles para aceptarla o rechazarla."
+)
 MENSAJES_ORDEN_EVENTO = {
     TIPO_RECIBO_BIEN: "Primero registra el acuse de recibo de la factura.",
     TIPO_ACEPTACION_EXPRESA: "Primero registra el recibo de la mercancía o servicio.",
@@ -374,6 +379,8 @@ class FacturaRecibidaService:
     ) -> FacturaRecibida:
         factura_recibida = self.obtener(empresa_id, factura_recibida_id)
         if data.tipo not in eventos_permitidos(factura_recibida.eventos):
+            if calcular_estado(factura_recibida.eventos) == ESTADO_ACEPTADA_TACITA:
+                raise HTTPException(status.HTTP_409_CONFLICT, MENSAJE_ACEPTADA_TACITA)
             raise HTTPException(status.HTTP_409_CONFLICT, MENSAJES_ORDEN_EVENTO.get(data.tipo, MENSAJE_ORDEN_GENERICO))
         empresa = self.empresa_habilitada(empresa_id)
         # La factura descuenta un documento con su primer evento aceptado; los

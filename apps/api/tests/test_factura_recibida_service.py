@@ -14,7 +14,7 @@ from src.domain.factura_recibida import (
     GeneradorEventoRequest,
     eventos_dian_nuevos,
 )
-from src.infrastructure.db.models import Empresa, Proveedor, Suscripcion
+from src.infrastructure.db.models import Empresa, EventoReceptor, Proveedor, Suscripcion
 
 NIT_EMPRESA = "900618467"
 NIT_PROVEEDOR = "800123456"
@@ -105,6 +105,18 @@ SIN_EVENTOS_DIAN = {
     "statusCode": "67",
     "statusDescription": "EL CUFE o Factura consultada no tiene a la fecha eventos asociados.",
 }
+
+
+@pytest.fixture(autouse=True)
+def hoy(monkeypatch):
+    """Martes 2026-09-29, un dia despues de los eventos de _evento_dian: el
+    plazo de aceptacion sigue abierto. Los tests de plazo lo cambian."""
+
+    def fijar(dia: date):
+        monkeypatch.setattr("src.domain.factura_recibida.hoy_colombia", lambda: dia)
+
+    fijar(date(2026, 9, 29))
+    return fijar
 
 
 def _evento_dian(tipo: str, cude: str, fecha="2026-09-28 22:59:30") -> dict:
@@ -412,6 +424,72 @@ def test_evento_rechazado_por_la_dian_no_avanza_el_estado(db_session):
     assert item.eventos_permitidos == ["030"]
     assert item.ultimo_evento_rechazado is True
     assert factura.eventos[0].razon_rechazo is not None
+
+
+# --- Aceptacion tacita -------------------------------------------------------
+
+
+def _con_mercancia_recibida(db_session, *extra):
+    """El recibo del bien queda el lunes 2026-09-28 a las 22:59 de Colombia
+    (ya es martes en UTC): el plazo vence el jueves 1 de octubre."""
+    empresa = _crear_empresa(db_session)
+    service, fake = _servicio(
+        db_session, eventos_dian=_con_eventos_dian(_evento_dian("030", "c1"), _evento_dian("032", "c2"), *extra)
+    )
+    return empresa, service, fake, _crear(service, empresa)
+
+
+def test_el_ultimo_dia_del_plazo_todavia_se_puede_aceptar_o_rechazar(db_session, hoy):
+    *_, factura = _con_mercancia_recibida(db_session)
+    hoy(date(2026, 10, 1))
+
+    item = FacturaRecibidaListItemResponse.from_model(factura)
+    assert item.estado == "mercancia_recibida"
+    assert item.eventos_permitidos == ["033", "031"]
+
+
+def test_vencido_el_plazo_queda_aceptada_tacitamente(db_session, hoy):
+    *_, factura = _con_mercancia_recibida(db_session)
+    hoy(date(2026, 10, 2))
+
+    item = FacturaRecibidaListItemResponse.from_model(factura)
+    assert item.estado == "aceptada_tacita"
+    assert item.estado_label == "Aceptada tácitamente"
+    assert item.eventos_permitidos == []
+
+
+@pytest.mark.parametrize("tipo", ["033", "031"])
+def test_aceptada_tacitamente_no_envia_nada_a_la_dian(db_session, hoy, tipo):
+    empresa, service, fake, factura = _con_mercancia_recibida(db_session)
+    hoy(date(2026, 10, 2))
+
+    with pytest.raises(HTTPException) as exc_info:
+        service.registrar_evento(empresa.id, factura.id, _evento(tipo))
+    assert exc_info.value.status_code == 409
+    assert "aceptada tácitamente" in exc_info.value.detail
+    assert fake.last_payload is None
+
+
+def test_aceptada_tacitamente_oculta_el_aviso_del_intento_rechazado(db_session, hoy):
+    empresa, service, _, factura = _con_mercancia_recibida(db_session)
+    db_session.add(EventoReceptor(factura_recibida_id=factura.id, tipo="033", numero="E1", legal_status="REJECTED"))
+    db_session.commit()
+    factura = service.obtener(empresa.id, factura.id)
+    db_session.refresh(factura)
+    assert FacturaRecibidaListItemResponse.from_model(factura).ultimo_evento_rechazado is True
+
+    hoy(date(2026, 10, 2))
+    assert FacturaRecibidaListItemResponse.from_model(factura).ultimo_evento_rechazado is False
+
+
+@pytest.mark.parametrize(
+    ("tipo", "estado"), [("033", "aceptada"), ("031", "rechazada"), ("034", "aceptada_tacita")]
+)
+def test_un_evento_final_de_la_dian_manda_sobre_el_plazo(db_session, hoy, tipo, estado):
+    *_, factura = _con_mercancia_recibida(db_session, _evento_dian(tipo, "c3"))
+    hoy(date(2026, 12, 1))
+
+    assert FacturaRecibidaListItemResponse.from_model(factura).estado == estado
 
 
 # --- Registro de eventos contra Alegra --------------------------------------
