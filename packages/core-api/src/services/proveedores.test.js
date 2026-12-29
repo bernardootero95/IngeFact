@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const apiRequest = vi.fn();
-vi.mock("../apiClient.js", () => ({ apiRequest: (...args) => apiRequest(...args) }));
+const apiRequestBlob = vi.fn();
+vi.mock("../apiClient.js", () => ({
+  apiRequest: (...args) => apiRequest(...args),
+  apiRequestBlob: (...args) => apiRequestBlob(...args),
+}));
 
 import {
   listProveedores,
@@ -10,6 +14,9 @@ import {
   updateProveedor,
   deleteProveedor,
   consultarProveedorDian,
+  descargarPlantillaProveedores,
+  revisarImportacionProveedores,
+  importarProveedores,
 } from "./proveedores.js";
 
 describe("proveedores", () => {
@@ -65,5 +72,20 @@ describe("proveedores", () => {
     expect(apiRequest).toHaveBeenCalledWith(
       "/api/v1/tenant/proveedores/consultar-dian?tipo_identificacion=31&numero_identificacion=900%20123%20456",
     );
+  });
+
+  it("la plantilla de importacion se pide como archivo binario", async () => {
+    await descargarPlantillaProveedores();
+    expect(apiRequestBlob).toHaveBeenCalledWith("/api/v1/tenant/proveedores/importacion/plantilla");
+  });
+
+  it("revisar e importar mandan el mismo archivo a rutas distintas", async () => {
+    const archivo = { nombre_archivo: "proveedores.xlsx", contenido_base64: "UEs=" };
+    await revisarImportacionProveedores(archivo);
+    await importarProveedores(archivo);
+    expect(apiRequest.mock.calls).toEqual([
+      ["/api/v1/tenant/proveedores/importacion/revision", { method: "POST", body: archivo }],
+      ["/api/v1/tenant/proveedores/importacion", { method: "POST", body: archivo }],
+    ]);
   });
 });

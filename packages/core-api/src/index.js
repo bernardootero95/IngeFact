@@ -77,6 +77,9 @@ export {
   updateProveedor,
   deleteProveedor,
   consultarProveedorDian,
+  descargarPlantillaProveedores,
+  revisarImportacionProveedores,
+  importarProveedores,
 } from "./services/proveedores.js";
 export {
   listEmpleados,

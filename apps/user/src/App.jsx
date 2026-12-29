@@ -27,6 +27,7 @@ import CustomerFormPage from "./modules/customers/pages/CustomerFormPage";
 import CustomersImportPage from "./modules/customers/pages/CustomersImportPage";
 import SuppliersPage from "./modules/suppliers/pages/SuppliersPage";
 import SupplierFormPage from "./modules/suppliers/pages/SupplierFormPage";
+import SuppliersImportPage from "./modules/suppliers/pages/SuppliersImportPage";
 import EmployeesPage from "./modules/employees/pages/EmployeesPage";
 import EmployeeFormPage from "./modules/employees/pages/EmployeeFormPage";
 import ReceivedInvoicesListPage from "./modules/receivedInvoices/pages/ReceivedInvoicesListPage";
@@ -312,6 +313,15 @@ export default function App() {
           element={
             <ProtectedRoute>
               <SupplierFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/suppliers/import"
+          element={
+            <ProtectedRoute>
+              <SuppliersImportPage />
             </ProtectedRoute>
           }
         />

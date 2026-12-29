@@ -14,8 +14,8 @@ from src.domain.cliente import (
     ConsultarAdquirienteResponse,
     CrearClienteRequest,
 )
-from src.domain.importacion_clientes import (
-    ArchivoClientesRequest,
+from src.domain.importacion_terceros import (
+    ArchivoTercerosRequest,
     ResultadoImportacionResponse,
     RevisionImportacionResponse,
 )
@@ -63,7 +63,7 @@ def descargar_plantilla_clientes(
 
 @router.post("/importacion/revision", response_model=RevisionImportacionResponse)
 def revisar_importacion_clientes(
-    body: ArchivoClientesRequest,
+    body: ArchivoTercerosRequest,
     db: Session = Depends(get_db),
     tenant: CurrentTenant = Depends(get_current_tenant),
 ):
@@ -73,7 +73,7 @@ def revisar_importacion_clientes(
 
 @router.post("/importacion", response_model=ResultadoImportacionResponse)
 def importar_clientes(
-    body: ArchivoClientesRequest,
+    body: ArchivoTercerosRequest,
     db: Session = Depends(get_db),
     tenant: CurrentTenant = Depends(get_current_tenant),
 ):
