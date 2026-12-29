@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { descargarPlantillaClientes } from "@ingefact/core-api";
 import { Button } from "@ingefact/ui";
 import SelectorExcel from "../../../components/SelectorExcel";
 import { guardarArchivo } from "../../../utils/archivos";
-import { MAX_MB_ARCHIVO } from "../importacionClientes";
+import { MAX_MB_ARCHIVO } from "../importacionTerceros";
 
 /** Primer paso: descargar la plantilla y subir el Excel lleno. */
-export default function ElegirArchivoClientes({ onArchivo, error, ocupado }) {
+export default function ElegirArchivo({ tipo, onArchivo, error, ocupado }) {
   const [descargando, setDescargando] = useState(false);
   const [errorPlantilla, setErrorPlantilla] = useState("");
 
@@ -14,7 +13,7 @@ export default function ElegirArchivoClientes({ onArchivo, error, ocupado }) {
     setDescargando(true);
     setErrorPlantilla("");
     try {
-      guardarArchivo(await descargarPlantillaClientes(), "plantilla-clientes-ingefact.xlsx");
+      guardarArchivo(await tipo.descargarPlantilla(), `plantilla-${tipo.plural}-ingefact.xlsx`);
     } catch (err) {
       setErrorPlantilla(err.message);
     } finally {
@@ -26,7 +25,7 @@ export default function ElegirArchivoClientes({ onArchivo, error, ocupado }) {
     <>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="text-sm text-neutralCustom-600">
-          <p>Descarga la plantilla, escribe un cliente por fila y súbela aquí.</p>
+          <p>Descarga la plantilla, escribe un {tipo.singular} por fila y súbela aquí.</p>
           <p className="mt-1 text-xs text-neutralCustom-500">
             Antes de guardar te mostramos qué se va a importar y qué filas hay que corregir.
           </p>
@@ -44,8 +43,8 @@ export default function ElegirArchivoClientes({ onArchivo, error, ocupado }) {
         onArchivo={onArchivo}
         error={error}
         ocupado={ocupado}
-        titulo="Arrastra aquí el Excel con tus clientes"
-        etiqueta="Excel con los clientes"
+        titulo={`Arrastra aquí el Excel con tus ${tipo.plural}`}
+        etiqueta={`Excel con los ${tipo.plural}`}
         textoOcupado="Revisando el archivo..."
         maxMb={MAX_MB_ARCHIVO}
       />

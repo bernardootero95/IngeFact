@@ -1,5 +1,7 @@
+import { conMayuscula } from "../importacionTerceros";
+
 /** Filas del Excel que no se pueden importar y qué corregir en cada una. */
-export default function FilasConError({ filas }) {
+export default function FilasConError({ tipo, filas }) {
   if (filas.length === 0) return null;
 
   return (
@@ -8,7 +10,7 @@ export default function FilasConError({ filas }) {
         {filas.length === 1 ? "1 fila por corregir" : `${filas.length} filas por corregir`}
       </h3>
       <p className="mt-1 mb-3 text-xs text-neutralCustom-500">
-        Corrígelas en tu Excel y vuelve a subirlo completo: los clientes ya registrados no se repiten.
+        Corrígelas en tu Excel y vuelve a subirlo completo: los {tipo.plural} ya registrados no se repiten.
       </p>
       <div
         className="max-h-80 overflow-auto border border-neutralCustom-100 rounded-brand-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
@@ -20,7 +22,7 @@ export default function FilasConError({ filas }) {
           <thead className="sticky top-0 bg-neutralCustom-50 text-neutralCustom-500 text-xs uppercase border-b border-neutralCustom-100">
             <tr>
               <th scope="col" className="px-4 py-2 font-semibold">Fila</th>
-              <th scope="col" className="px-4 py-2 font-semibold">Cliente</th>
+              <th scope="col" className="px-4 py-2 font-semibold">{conMayuscula(tipo.singular)}</th>
               <th scope="col" className="px-4 py-2 font-semibold">Qué corregir</th>
             </tr>
           </thead>
