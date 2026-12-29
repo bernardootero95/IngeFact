@@ -1,12 +1,18 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from src.application.importacion_proveedores_service import ImportacionProveedoresService
 from src.application.proveedor_service import ProveedorService
 from src.core.alegra_client import AlegraApiError, AlegraClient
 from src.core.alegra_errors import map_alegra_error
 from src.core.dependencies import CurrentTenant, get_current_tenant
+from src.domain.importacion_terceros import (
+    ArchivoTercerosRequest,
+    ResultadoImportacionResponse,
+    RevisionImportacionResponse,
+)
 from src.domain.proveedor import (
     ActualizarProveedorRequest,
     ConsultarProveedorDianResponse,
@@ -16,6 +22,8 @@ from src.domain.proveedor import (
 from src.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/api/v1/tenant/proveedores", tags=["tenant"])
+
+MEDIA_TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @router.get("", response_model=list[ProveedorResponse])
@@ -39,6 +47,38 @@ def consultar_proveedor_dian(
     except AlegraApiError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, map_alegra_error(exc.status_code, exc.body))
     return ConsultarProveedorDianResponse(name=data.get("receiverName"), email=data.get("receiverEmail"))
+
+
+@router.get("/importacion/plantilla")
+def descargar_plantilla_proveedores(
+    db: Session = Depends(get_db),
+    _tenant: CurrentTenant = Depends(get_current_tenant),
+):
+    return Response(
+        content=ImportacionProveedoresService(db).plantilla(),
+        media_type=MEDIA_TYPE_XLSX,
+        headers={"Content-Disposition": 'attachment; filename="plantilla-proveedores-ingefact.xlsx"'},
+    )
+
+
+@router.post("/importacion/revision", response_model=RevisionImportacionResponse)
+def revisar_importacion_proveedores(
+    body: ArchivoTercerosRequest,
+    db: Session = Depends(get_db),
+    tenant: CurrentTenant = Depends(get_current_tenant),
+):
+    """Carga masiva, paso 1: lee el Excel y dice que se importaria. No guarda nada."""
+    return ImportacionProveedoresService(db).revisar(tenant.empresa_id, body)
+
+
+@router.post("/importacion", response_model=ResultadoImportacionResponse)
+def importar_proveedores(
+    body: ArchivoTercerosRequest,
+    db: Session = Depends(get_db),
+    tenant: CurrentTenant = Depends(get_current_tenant),
+):
+    """Carga masiva, paso 2: registra las filas correctas del mismo archivo."""
+    return ImportacionProveedoresService(db).importar(tenant.empresa_id, body)
 
 
 @router.get("/{proveedor_id}", response_model=ProveedorResponse)

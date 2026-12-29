@@ -12,10 +12,10 @@ from src.core.dependencies import CurrentTenant, get_current_tenant
 from src.core.nit import nit_check_digit
 from src.domain.importacion_clientes import (
     COLUMNAS_PLANTILLA,
-    ArchivoClientesRequest,
     CatalogosCliente,
     interpretar_fila,
 )
+from src.domain.importacion_terceros import ArchivoTercerosRequest
 from src.infrastructure.db.models import REFERENCE_TABLE_MODELS, Empresa
 from src.main import app
 
@@ -64,7 +64,7 @@ def _fila(**cambios):
 def _request(libro):
     salida = BytesIO()
     libro.save(salida)
-    return ArchivoClientesRequest(
+    return ArchivoTercerosRequest(
         nombre_archivo="clientes.xlsx", contenido_base64=base64.b64encode(salida.getvalue()).decode()
     )
 
@@ -210,12 +210,12 @@ def test_acepta_la_hoja_clientes_de_la_exportacion(db_session, empresa):
         (lambda: _archivo(), "no tiene clientes"),
         (lambda: _archivo(["a"], encabezados=["Otra cosa"]), "faltan columnas"),
         (
-            lambda: ArchivoClientesRequest(
+            lambda: ArchivoTercerosRequest(
                 nombre_archivo="a.xlsx", contenido_base64=base64.b64encode(b"no es excel").decode()
             ),
             "no es un Excel válido",
         ),
-        (lambda: ArchivoClientesRequest(nombre_archivo="a.xlsx", contenido_base64="%%%"), "No se pudo leer"),
+        (lambda: ArchivoTercerosRequest(nombre_archivo="a.xlsx", contenido_base64="%%%"), "No se pudo leer"),
         (lambda: _archivo(*[_fila()] * 2001), "más de 2000"),
     ],
 )

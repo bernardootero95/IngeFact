@@ -2,7 +2,7 @@
 
 La primera fila trae los encabezados; las columnas se reconocen por su nombre
 (sin importar tildes, mayusculas, asteriscos ni orden). Funcion pura, sin BD
-ni red. La usan el reporte de la DIAN y la importacion de clientes.
+ni red. La usan el reporte de la DIAN y la importacion de terceros.
 """
 
 import re
