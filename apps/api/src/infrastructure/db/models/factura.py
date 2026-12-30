@@ -52,6 +52,8 @@ class Factura(Base):
     eliminado: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     cliente: Mapped["Cliente"] = relationship()  # noqa: F821
+    # La cotizacion de la que salio, si salio de una.
+    cotizacion: Mapped["Cotizacion | None"] = relationship(back_populates="factura", uselist=False)  # noqa: F821
     lineas: Mapped[list["FacturaLinea"]] = relationship(
         back_populates="factura", cascade="all, delete-orphan", order_by="FacturaLinea.creado"
     )

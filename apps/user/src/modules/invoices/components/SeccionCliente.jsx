@@ -1,4 +1,4 @@
-import { SearchableSelect, Button, PlusIcon, FieldError } from "@ingefact/ui";
+import { SearchableSelect, Button, PlusIcon, FieldError, fieldA11y } from "@ingefact/ui";
 
 const nombreCatalogo = (catalogo, code) => catalogo.find((item) => item.code === code)?.value || code;
 
@@ -79,6 +79,7 @@ export default function SeccionCliente({
   clientes,
   fecha,
   error,
+  errorFecha,
   tiposOrganizacion,
   regimenes,
   tributos,
@@ -86,6 +87,7 @@ export default function SeccionCliente({
   onSelectCliente,
   onFechaChange,
   onCrearCliente,
+  children,
 }) {
   const clienteOptions = clientes.map((c) => ({ code: c.id, value: `${c.nombre} (${c.numero_identificacion})` }));
 
@@ -133,9 +135,12 @@ export default function SeccionCliente({
             id="fecha"
             value={fecha}
             onChange={(e) => onFechaChange(e.target.value)}
-            className="field w-full"
+            className={`field w-full ${errorFecha ? "border-fiscal-danger field-invalid" : ""}`}
+            {...fieldA11y("fecha", errorFecha)}
           />
+          {errorFecha && <FieldError fieldId="fecha">{errorFecha}</FieldError>}
         </div>
+        {children}
       </div>
 
       {cliente && (

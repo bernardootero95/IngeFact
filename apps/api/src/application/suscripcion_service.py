@@ -27,6 +27,16 @@ logger = logging.getLogger(__name__)
 UMBRAL_ALERTA_CUOTA = 0.9
 
 
+def periodo_de_conteo(suscripcion: Suscripcion) -> tuple[datetime, datetime]:
+    """Instantes entre los que se cuenta el consumo del plan (ver
+    contar_documentos_usados para el porque de la zona horaria)."""
+    inicio = suscripcion.inicio_conteo or datetime.combine(
+        suscripcion.fecha_inicio, time.min, tzinfo=ZONA_HORARIA_COLOMBIA
+    )
+    fin = datetime.combine(suscripcion.fecha_fin, time.max, tzinfo=ZONA_HORARIA_COLOMBIA)
+    return inicio, fin
+
+
 def contar_documentos_usados(db: Session, suscripcion: Suscripcion, hasta: datetime | None = None) -> int:
     """Cuenta Facturas + Notas Credito + Notas Debito + Documentos Soporte +
     comprobantes de Nomina + eventos del receptor (RADIAN) aceptados por la
@@ -47,10 +57,7 @@ def contar_documentos_usados(db: Session, suscripcion: Suscripcion, hasta: datet
     fecha_envio (datetime aware en UTC) es correcta sin importar la zona. Tras una renovacion se cuenta desde su
     hora exacta (inicio_conteo): lo enviado antes ese mismo dia ya se
     desconto del paquete anterior."""
-    inicio = suscripcion.inicio_conteo or datetime.combine(
-        suscripcion.fecha_inicio, time.min, tzinfo=ZONA_HORARIA_COLOMBIA
-    )
-    fin = datetime.combine(suscripcion.fecha_fin, time.max, tzinfo=ZONA_HORARIA_COLOMBIA)
+    inicio, fin = periodo_de_conteo(suscripcion)
     if hasta is not None:
         # Corte opcional: documentos usados hasta un instante (ej. al 1ro de
         # mes, para saber el cupo con el que arranco el mes).
@@ -159,7 +166,7 @@ def _contar_facturas_recibidas_cobradas(db: Session, inicio: datetime, fin: date
 MENSAJE_SIN_SUSCRIPCION = "Esta empresa no tiene una suscripcion activa."
 
 
-def _suscripcion_activa(db: Session, empresa_id) -> Suscripcion | None:
+def obtener_suscripcion_activa(db: Session, empresa_id) -> Suscripcion | None:
     return db.execute(
         select(Suscripcion).where(Suscripcion.empresa_id == empresa_id, Suscripcion.estado == "activa")
     ).scalar_one_or_none()
@@ -170,7 +177,7 @@ def motivo_plan_no_vigente(db: Session, empresa_id) -> str | None:
     el motivo. Un plan vencido bloquea todo envio a la DIAN aunque el
     documento no descuente cupo (decision de negocio 2026-10-31): antes,
     pasada fecha_fin, el conteo dejaba de sumar y el plan nunca se agotaba."""
-    suscripcion = _suscripcion_activa(db, empresa_id)
+    suscripcion = obtener_suscripcion_activa(db, empresa_id)
     if suscripcion is None:
         return MENSAJE_SIN_SUSCRIPCION
     if suscripcion.fecha_fin < hoy_colombia():
@@ -185,7 +192,7 @@ def mensaje_plan_vencido(db: Session, empresa_id) -> str | None:
     """Motivo del bloqueo si el plan activo de la empresa ya vencio; None si
     sigue vigente o si no tiene plan (una empresa sin plan no queda en modo
     restringido: aun no ha comprado nada)."""
-    suscripcion = _suscripcion_activa(db, empresa_id)
+    suscripcion = obtener_suscripcion_activa(db, empresa_id)
     if suscripcion is None or suscripcion.fecha_fin >= hoy_colombia():
         return None
     return (
@@ -257,7 +264,7 @@ def _cupo_para_enviar(db: Session, empresa_id) -> int | None:
 
 def documentos_disponibles(db: Session, empresa_id) -> int | None:
     """Documentos que le quedan a la suscripcion activa; None si no hay una."""
-    suscripcion = _suscripcion_activa(db, empresa_id)
+    suscripcion = obtener_suscripcion_activa(db, empresa_id)
     if suscripcion is None:
         return None
     return max(suscripcion.max_documentos - contar_documentos_usados(db, suscripcion), 0)

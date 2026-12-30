@@ -10,6 +10,9 @@ import ResetPassword from "./modules/auth/pages/ResetPassword";
 import ChangePasswordPage from "./modules/auth/pages/ChangePasswordPage";
 import AcceptTermsPage from "./modules/auth/pages/AcceptTermsPage";
 import Dashboard from "./modules/dashboard/pages/Dashboard";
+import QuotesListPage from "./modules/quotes/pages/QuotesListPage";
+import QuoteFormPage from "./modules/quotes/pages/QuoteFormPage";
+import QuoteDetailPage from "./modules/quotes/pages/QuoteDetailPage";
 import InvoicesListPage from "./modules/invoices/pages/InvoicesListPage";
 import InvoiceFormPage from "./modules/invoices/pages/InvoiceFormPage";
 import InvoiceDetailPage from "./modules/invoices/pages/InvoiceDetailPage";
@@ -124,6 +127,42 @@ export default function App() {
           element={
             <ProtectedRoute>
               <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/quotes"
+          element={
+            <ProtectedRoute>
+              <QuotesListPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/quotes/new"
+          element={
+            <ProtectedRoute>
+              <QuoteFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/quotes/:id/edit"
+          element={
+            <ProtectedRoute>
+              <QuoteFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/quotes/:id"
+          element={
+            <ProtectedRoute>
+              <QuoteDetailPage />
             </ProtectedRoute>
           }
         />

@@ -188,3 +188,17 @@ export {
   obtenerRepresentacionPdfNotaDebito,
   enviarNotaDebitoPorCorreo,
 } from "./services/notasDebito.js";
+export {
+  listCotizaciones,
+  getLimiteCotizaciones,
+  getCotizacion,
+  crearCotizacion,
+  actualizarCotizacion,
+  eliminarCotizacion,
+  duplicarCotizacion,
+  emitirCotizacion,
+  responderCotizacion,
+  facturarCotizacion,
+  obtenerPdfCotizacion,
+  enviarCotizacionPorCorreo,
+} from "./services/cotizaciones.js";

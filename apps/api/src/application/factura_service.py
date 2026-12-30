@@ -99,7 +99,7 @@ class FacturaService:
         factura = self.db.execute(
             select(Factura)
             .where(Factura.id == factura_id, Factura.empresa_id == empresa_id, Factura.eliminado.is_(None))
-            .options(selectinload(Factura.cliente), selectinload(Factura.lineas))
+            .options(selectinload(Factura.cliente), selectinload(Factura.lineas), selectinload(Factura.cotizacion))
         ).scalar_one_or_none()
         if factura is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Factura no encontrada.")
@@ -192,7 +192,7 @@ class FacturaService:
             )
         return factura
 
-    def _validar_cliente(self, empresa_id: uuid.UUID, cliente_id: uuid.UUID) -> Cliente:
+    def validar_cliente(self, empresa_id: uuid.UUID, cliente_id: uuid.UUID) -> Cliente:
         cliente = self.db.execute(
             select(Cliente).where(
                 Cliente.id == cliente_id, Cliente.empresa_id == empresa_id, Cliente.eliminado.is_(None)
@@ -202,7 +202,7 @@ class FacturaService:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Cliente no encontrado.")
         return cliente
 
-    def _construir_lineas(
+    def construir_lineas(
         self, empresa_id: uuid.UUID, lineas_data: list[LineaFacturaRequest]
     ) -> list[FacturaLinea]:
         lineas = []
@@ -250,15 +250,15 @@ class FacturaService:
         return lineas
 
     @staticmethod
-    def _totales(lineas: list[FacturaLinea]) -> tuple[float, float, float]:
+    def totales(lineas: list[FacturaLinea]) -> tuple[float, float, float]:
         subtotal = round(sum(float(linea.subtotal_linea) for linea in lineas), 2)
         total_impuestos = round(sum(float(linea.impuesto_linea) for linea in lineas), 2)
         return subtotal, total_impuestos, round(subtotal + total_impuestos, 2)
 
     def crear_borrador(self, empresa_id: uuid.UUID, data: CrearFacturaRequest) -> Factura:
-        self._validar_cliente(empresa_id, data.cliente_id)
-        lineas = self._construir_lineas(empresa_id, data.lineas)
-        subtotal, total_impuestos, total = self._totales(lineas)
+        self.validar_cliente(empresa_id, data.cliente_id)
+        lineas = self.construir_lineas(empresa_id, data.lineas)
+        subtotal, total_impuestos, total = self.totales(lineas)
 
         factura = Factura(
             empresa_id=empresa_id,
@@ -281,9 +281,9 @@ class FacturaService:
         self, empresa_id: uuid.UUID, factura_id: uuid.UUID, data: ActualizarFacturaRequest
     ) -> Factura:
         factura = self._obtener_editable(empresa_id, factura_id)
-        self._validar_cliente(empresa_id, data.cliente_id)
-        lineas = self._construir_lineas(empresa_id, data.lineas)
-        subtotal, total_impuestos, total = self._totales(lineas)
+        self.validar_cliente(empresa_id, data.cliente_id)
+        lineas = self.construir_lineas(empresa_id, data.lineas)
+        subtotal, total_impuestos, total = self.totales(lineas)
 
         if factura.estado == "rechazada":
             # Corregir una factura rechazada la vuelve a dejar como borrador.
