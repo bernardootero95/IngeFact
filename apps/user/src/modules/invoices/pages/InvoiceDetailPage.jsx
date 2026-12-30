@@ -366,6 +366,16 @@ export default function InvoiceDetailPage() {
                     <dt className="text-neutralCustom-500">Fecha</dt>
                     <dd className="font-medium text-neutralCustom-800">{factura.fecha}</dd>
                   </div>
+                  {factura.cotizacion && (
+                    <div className="flex justify-between">
+                      <dt className="text-neutralCustom-500">Cotización</dt>
+                      <dd>
+                        <Button variant="link" onClick={() => navigate(`/quotes/${factura.cotizacion.id}`)}>
+                          {factura.cotizacion.numero_completo}
+                        </Button>
+                      </dd>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <dt className="text-neutralCustom-500">Forma de pago</dt>
                     <dd className="font-medium text-neutralCustom-800">

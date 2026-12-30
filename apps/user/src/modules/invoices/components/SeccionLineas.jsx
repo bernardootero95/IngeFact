@@ -7,7 +7,9 @@ const formatCOP = (value) =>
 
 const FORMA_PAGO_CREDITO = "2";
 
+/** `conPago`: la factura pide forma y metodo de pago; la cotizacion no. */
 export default function SeccionLineas({
+  conPago = true,
   lineas,
   productos,
   productoPreseleccionadoId,
@@ -212,6 +214,7 @@ export default function SeccionLineas({
       )}
       {errores.lineas && <p className="text-sm text-fiscal-danger mt-2">{errores.lineas}</p>}
 
+      {conPago && (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6 pt-6 border-t border-neutralCustom-100">
         <div>
           <label htmlFor="forma_pago" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
@@ -273,6 +276,7 @@ export default function SeccionLineas({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

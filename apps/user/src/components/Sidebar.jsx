@@ -29,6 +29,7 @@ const navItems = [
       />
     ),
     children: [
+      { name: "Cotizaciones", path: "/quotes" },
       { name: "Facturas", path: "/invoices" },
       { name: "Notas Crédito", path: "/credit-notes" },
       { name: "Notas Débito", path: "/debit-notes" },
