@@ -158,7 +158,7 @@ def test_exportar_excel_con_plan_vencido(api_client, db_session):
     libro = load_workbook(io.BytesIO(respuesta.content))
     assert libro.sheetnames == [
         "Facturas", "Detalle facturas", "Notas crédito", "Notas débito", "Documentos soporte", "Nómina",
-        "Eventos facturas compra", "Clientes", "Proveedores", "Empleados", "Productos",
+        "Eventos facturas compra", "Cotizaciones", "Clientes", "Proveedores", "Empleados", "Productos",
     ]
     assert libro["Clientes"]["D2"].value == "Cliente Uno"
     assert libro["Productos"]["C2"].value == "Producto Uno"

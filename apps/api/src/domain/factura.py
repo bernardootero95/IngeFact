@@ -118,6 +118,11 @@ class FacturaLineaResponse(BaseModel):
         )
 
 
+class CotizacionDeFacturaResponse(BaseModel):
+    id: str
+    numero_completo: str | None
+
+
 class FacturaResponse(BaseModel):
     id: str
     cliente_id: str
@@ -140,6 +145,7 @@ class FacturaResponse(BaseModel):
     fecha_envio: datetime | None
     fecha_respuesta: datetime | None
     creado: datetime
+    cotizacion: CotizacionDeFacturaResponse | None
     lineas: list[FacturaLineaResponse]
 
     @staticmethod
@@ -166,6 +172,11 @@ class FacturaResponse(BaseModel):
             fecha_envio=factura.fecha_envio,
             fecha_respuesta=factura.fecha_respuesta,
             creado=factura.creado,
+            cotizacion=CotizacionDeFacturaResponse(
+                id=str(factura.cotizacion.id), numero_completo=factura.cotizacion.numero_completo
+            )
+            if factura.cotizacion
+            else None,
             lineas=[FacturaLineaResponse.from_model(linea) for linea in factura.lineas],
         )
 

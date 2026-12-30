@@ -134,6 +134,27 @@ def plantilla_factura_cliente(
     return subject, _layout(contenido, _motivo_documento(razon_social_emisor))
 
 
+def plantilla_cotizacion_cliente(
+    *,
+    razon_social_emisor: str,
+    correo_emisor: str | None,
+    nombre_cliente: str,
+    numero_completo: str,
+    valida_hasta: str,
+    total_formateado: str,
+) -> tuple[str, str]:
+    subject = f"Cotización {numero_completo} de {razon_social_emisor}"
+    contacto = f"<p>Para aceptarla o resolver dudas, escribe a {_e(correo_emisor)}.</p>" if correo_emisor else ""
+    contenido = f"""
+      <h2>Hola, {_e(nombre_cliente)}</h2>
+      <p>{_e(razon_social_emisor)} te envió la cotización <strong>{_e(numero_completo)}</strong>.</p>
+      {_tabla([("Total", total_formateado, False), ("Válida hasta", valida_hasta, False)])}
+      <p>Adjuntamos el detalle en PDF. Este documento no es una factura.</p>
+      {contacto}
+    """
+    return subject, _layout(contenido, _motivo_documento(razon_social_emisor))
+
+
 def plantilla_nota_cliente(
     *,
     tipo: str,

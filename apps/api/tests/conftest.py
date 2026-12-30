@@ -21,6 +21,7 @@ TEST_DATABASE_URL = get_settings().database_url.rsplit("/", 1)[0] + "/ingefact_t
 # real de Resend por construir un EmailClient() default sin querer.
 _MODULOS_CON_EMAIL_CLIENT = (
     "src.application.auth_service",
+    "src.application.cotizacion_service",
     "src.application.documento_soporte_service",
     "src.application.empresa_admin_service",
     "src.application.empresa_service",
@@ -80,6 +81,10 @@ def _no_real_pdf(monkeypatch):
     monkeypatch.setattr(
         "src.application.factura_service.generar_representacion_pdf",
         lambda db, factura, firma_digital: b"%PDF-fake%",
+    )
+    monkeypatch.setattr(
+        "src.application.cotizacion_service.generar_pdf_cotizacion",
+        lambda db, cotizacion: b"%PDF-fake%",
     )
     monkeypatch.setattr(
         "src.application.nota_credito_service.generar_representacion_pdf_nota_credito",

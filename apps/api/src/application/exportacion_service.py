@@ -18,10 +18,12 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from src.core.tiempo import ZONA_HORARIA_COLOMBIA
+from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
+from src.domain.cotizacion import estado_visible
 from src.domain.factura_recibida import ORIGEN_INGEFACT, TIPO_EVENTO_LABELS
 from src.infrastructure.db.models import (
     Cliente,
+    Cotizacion,
     DocumentoSoporte,
     Empleado,
     EventoReceptor,
@@ -40,6 +42,9 @@ ESTADO_LABELS = {
     "aceptada": "Aceptada",
     "rechazada": "Rechazada",
     "anulada": "Anulada",
+    "emitida": "Emitida",
+    "vencida": "Vencida",
+    "facturada": "Facturada",
     "activo": "Activo",
     "inactivo": "Inactivo",
 }
@@ -96,6 +101,7 @@ class ExportacionService:
             self._documentos_soporte,
             self._nomina,
             self._eventos,
+            self._cotizaciones,
             self._clientes,
             self._proveedores,
             self._empleados,
@@ -222,6 +228,27 @@ class ExportacionService:
                  e.factura_recibida.proveedor_nombre, e.factura_recibida.proveedor_nit,
                  e.factura_recibida.numero_documento_proveedor, e.factura_recibida.cufe, e.notas)
                 for e in eventos
+            ),
+        )
+
+    def _cotizaciones(self, empresa_id: uuid.UUID) -> Hoja:
+        cotizaciones = self._vigentes(
+            Cotizacion,
+            empresa_id,
+            selectinload(Cotizacion.cliente),
+            selectinload(Cotizacion.factura),
+            orden=Cotizacion.fecha,
+        )
+        hoy = hoy_colombia()
+        return Hoja(
+            "Cotizaciones",
+            ("Número", "Fecha", "Válida hasta", "Cliente", "Identificación cliente", "Estado", "Factura", "Subtotal",
+             "Impuestos", "Total", "Condiciones", "Notas"),
+            (
+                (c.numero_completo, c.fecha, c.valida_hasta, c.cliente.nombre, c.cliente.numero_identificacion,
+                 _estado(estado_visible(c, hoy)), c.factura.numero_completo if c.factura else "", c.subtotal,
+                 c.total_impuestos, c.total, c.condiciones, c.notas)
+                for c in cotizaciones
             ),
         )
 

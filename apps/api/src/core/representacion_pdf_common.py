@@ -183,7 +183,7 @@ def render_emisor_html(empresa, catalogos: dict, label: str = "Emisor") -> str:
     """
 
 
-def render_adquiriente_html(cliente, catalogos: dict) -> str:
+def render_adquiriente_html(cliente, catalogos: dict, label: str = "Adquiriente") -> str:
     tipo_identificacion_nombre = nombre_catalogo(catalogos["tipos_identificacion"], cliente.tipo_identificacion)
     tipo_organizacion_nombre = nombre_catalogo(catalogos["tipos_organizacion"], cliente.tipo_organizacion)
     responsabilidad_fiscal_nombre = nombre_responsabilidad_fiscal(catalogos["responsabilidades_fiscales"], cliente.regimen)
@@ -192,7 +192,7 @@ def render_adquiriente_html(cliente, catalogos: dict) -> str:
 
     return f"""
     <div class="parte">
-      <p class="label">Adquiriente</p>
+      <p class="label">{label}</p>
       <p><strong>{cliente.nombre}</strong></p>
       <p>{tipo_identificacion_nombre} {cliente.numero_identificacion}{f"-{cliente.digito_verificacion}" if cliente.digito_verificacion else ""}</p>
       {f"<p>{cliente.correo_electronico}</p>" if cliente.correo_electronico else ""}
