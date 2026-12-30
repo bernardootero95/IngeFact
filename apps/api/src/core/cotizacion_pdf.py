@@ -4,7 +4,6 @@ dice expresamente que no es una factura."""
 
 from sqlalchemy.orm import Session
 
-from src.core.legal import PIE_SOFTWARE_DOCUMENTO
 from src.core.logo_empresa import render_logo_html
 from src.core.pdf_render import escapado, render_pdf
 from src.core.representacion_pdf_common import (
@@ -102,7 +101,7 @@ def construir_html_cotizacion(db: Session, cotizacion: Cotizacion) -> str:
 
       <div class="pie">
         <p>Este documento es una cotización. No es una factura de venta ni la reemplaza.</p>
-        <p>{PIE_SOFTWARE_DOCUMENTO}</p>
+        <p>Elaborada con IngeFact.</p>
       </div>
     </body>
     </html>

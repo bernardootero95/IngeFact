@@ -19,11 +19,13 @@ const DIAS_VALIDEZ = 15;
 
 /** Lo que se estaba escribiendo cuando el usuario salio a crear un cliente o
  * producto (misma idea que en InvoiceFormPage). Se lee una sola vez. */
-function tomarProgreso() {
+function tomarProgreso(ruta) {
   const raw = sessionStorage.getItem(CLAVE_TEMPORAL);
   sessionStorage.removeItem(CLAVE_TEMPORAL);
   try {
-    return raw ? JSON.parse(raw) : null;
+    const progreso = raw ? JSON.parse(raw) : null;
+    // De otra cotizacion que se dejo a medias: no debe caer en esta.
+    return progreso?.ruta === ruta ? progreso : null;
   } catch {
     return null;
   }
@@ -91,7 +93,7 @@ export default function useCotizacionForm() {
         navigate(`/quotes/${id}`, { replace: true });
         return;
       }
-      const progreso = tomarProgreso();
+      const progreso = tomarProgreso(location.pathname);
       const clienteId = location.state?.newClienteId || (progreso ? progreso.clienteId : cotizacion?.cliente_id);
       if (progreso) setDatos(progreso.datos);
       else if (cotizacion) setDatos(datosDe(cotizacion));
@@ -100,7 +102,7 @@ export default function useCotizacionForm() {
     } catch (error) {
       setErrorCarga(error.message);
     }
-  }, [id, location.state, navigate]);
+  }, [id, location.pathname, location.state, navigate]);
 
   useEffect(() => {
     cargar();
@@ -138,7 +140,7 @@ export default function useCotizacionForm() {
   };
 
   const irACrear = (destino) => {
-    sessionStorage.setItem(CLAVE_TEMPORAL, JSON.stringify({ clienteId: cliente?.id || null, datos }));
+    sessionStorage.setItem(CLAVE_TEMPORAL, JSON.stringify({ ruta: location.pathname, clienteId: cliente?.id || null, datos }));
     navigate(destino, { state: { returnTo: location.pathname } });
   };
 
