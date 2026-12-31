@@ -65,7 +65,7 @@ def _crear_suscripcion(db_session, empresa_id, **overrides) -> Suscripcion:
         "empresa_id": empresa_id,
         "max_documentos": 10,
         "fecha_inicio": date(2026, 1, 1),
-        "fecha_fin": date(2026, 12, 31),
+        "fecha_fin": date(2099, 12, 31),
         "estado": "activa",
     }
     data.update(overrides)
