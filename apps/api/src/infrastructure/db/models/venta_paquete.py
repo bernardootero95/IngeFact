@@ -1,10 +1,11 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+from src.domain.producto_suscripcion import PRODUCTO_DOCUMENTOS
 from src.infrastructure.db.session import Base
 
 
@@ -19,6 +20,13 @@ class VentaPaquete(Base):
     empresa_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    producto: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=PRODUCTO_DOCUMENTOS, server_default=PRODUCTO_DOCUMENTOS
+    )
+    # Bolsa de documentos en vez de un paquete.
+    es_bolsa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Nombre del plan de Punto de venta o de la bolsa, tal como se vendio.
+    nombre: Mapped[str | None] = mapped_column(String(100))
     max_documentos: Mapped[int] = mapped_column(Integer, nullable=False)
     precio: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
     fecha_inicio: Mapped[date] = mapped_column(Date, nullable=False)

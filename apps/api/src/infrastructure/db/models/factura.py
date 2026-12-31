@@ -25,6 +25,9 @@ class Factura(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False)
     cliente_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("clientes.id"), nullable=False)
+    # Caja de Punto de venta donde se hizo la venta; vacio = desde la oficina.
+    # Decide la resolucion y el cupo que gasta (tambien el de sus notas).
+    caja_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cajas.id"), index=True)
     fecha: Mapped[date] = mapped_column(Date, nullable=False)
     consecutivo: Mapped[int | None] = mapped_column(Integer)
     numero_completo: Mapped[str | None] = mapped_column(String(30))
@@ -80,7 +83,7 @@ class FacturaLinea(Base):
     codigo: Mapped[str | None] = mapped_column(String(50))
     descripcion: Mapped[str] = mapped_column(String(255), nullable=False)
     unidad_medida: Mapped[str] = mapped_column(String(50), nullable=False)
-    cantidad: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    cantidad: Mapped[float] = mapped_column(Numeric(13, 3), nullable=False)
     precio_unitario: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
     tributo: Mapped[str | None] = mapped_column(String(50))
     tarifa_impuesto: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=0)

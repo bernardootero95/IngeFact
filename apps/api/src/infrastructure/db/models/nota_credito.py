@@ -80,7 +80,7 @@ class NotaCreditoLinea(Base):
     codigo: Mapped[str | None] = mapped_column(String(50))
     descripcion: Mapped[str] = mapped_column(String(255), nullable=False)
     unidad_medida: Mapped[str] = mapped_column(String(50), nullable=False)
-    cantidad: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    cantidad: Mapped[float] = mapped_column(Numeric(13, 3), nullable=False)
     precio_unitario: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
     tributo: Mapped[str | None] = mapped_column(String(50))
     tarifa_impuesto: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=0)
