@@ -13,7 +13,11 @@ from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.factura_service import _construir_customer_alegra, _construir_pago
 from src.application.habilitacion_dian_service import HabilitacionDianService
-from src.application.suscripcion_service import revisar_alerta_cuota_por_empresa, verificar_cupo_disponible
+from src.application.suscripcion_service import (
+    producto_de_factura,
+    revisar_alerta_cuota_por_empresa,
+    verificar_cupo_disponible,
+)
 from src.application.correo_documento import (
     ejecutar_envio_reportando_errores,
     enviar_nota_por_correo,
@@ -26,6 +30,7 @@ from src.core.email_client import EmailClient
 from src.core.alegra_errors import map_alegra_error
 from src.core.calculo_linea import base_gravable_iva, calcular_linea, excluido_proporcional
 from src.core.nota_credito_pdf import generar_representacion_pdf_nota_credito
+from src.domain.cantidad import DECIMALES_CANTIDAD
 from src.domain.nota_credito import ActualizarNotaCreditoRequest, CrearNotaCreditoRequest, LineaNotaCreditoRequest
 from src.infrastructure.db.models import ConsecutivoNota, Empresa, Factura, NotaCredito, NotaCreditoLinea
 
@@ -186,7 +191,7 @@ class NotaCreditoService:
             ).all()
         )
         return {
-            linea.id: float(linea.cantidad) - float(acreditado.get(linea.id, 0)) for linea in factura.lineas
+            linea.id: round(float(linea.cantidad) - float(acreditado.get(linea.id, 0)), DECIMALES_CANTIDAD) for linea in factura.lineas
         }
 
     def _obtener_editable(self, empresa_id: uuid.UUID, nota_id: uuid.UUID) -> NotaCredito:
@@ -363,7 +368,7 @@ class NotaCreditoService:
         if not empresa or not empresa.id_alegra:
             raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavÃ­a no estÃ¡ habilitada para emitir documentos electrÃ³nicos. EscrÃ­benos para activarla.")
         HabilitacionDianService(self.db, self._alegra_client).verificar_habilitada(empresa_id, "facturacion")
-        verificar_cupo_disponible(self.db, empresa_id)
+        verificar_cupo_disponible(self.db, empresa_id, producto_de_factura(factura))
         self._verificar_disponible_al_enviar(factura, nota)
 
         # Reenvio de una nota rechazada: reutiliza el numero ya asignado (ver
@@ -412,7 +417,7 @@ class NotaCreditoService:
         # luego el cupo, para no revelar informacion a otra empresa.
         factura = self._obtener_factura_aceptada(empresa_id, factura_id)
         HabilitacionDianService(self.db, self._alegra_client).verificar_habilitada(empresa_id, "facturacion")
-        verificar_cupo_disponible(self.db, empresa_id)
+        verificar_cupo_disponible(self.db, empresa_id, producto_de_factura(factura))
         disponibilidad = self.disponibilidad_lineas(factura)
         lineas_data = [
             LineaNotaCreditoRequest(factura_linea_id=linea_id, cantidad=cantidad)

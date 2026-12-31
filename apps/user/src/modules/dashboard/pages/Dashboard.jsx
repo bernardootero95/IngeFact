@@ -5,9 +5,8 @@ import { useAuthStore } from "../../auth/store/authStore";
 import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
-import SinCupoBanner from "../../plan/components/SinCupoBanner";
-import PorVencerBanner from "../../plan/components/PorVencerBanner";
-import { ESTADO_PLAN, alertasPorVencer, estadoPlanDe } from "../../plan/planEstado";
+import AvisoPlanBanner from "../../plan/components/AvisoPlanBanner";
+import { DOCUMENTOS, avisosDePlan, productosDe, soloPuntoVenta } from "../../plan/planEstado";
 import KpiCard from "../components/KpiCard";
 import ConsumoPlanCard from "../components/ConsumoPlanCard";
 import AccesosRapidos from "../components/AccesosRapidos";
@@ -60,7 +59,8 @@ export default function Dashboard() {
   }, [refetchEmpresa]);
 
   const loading = loadingEmpresa || loadingKpis;
-  const alertasPlan = alertasPorVencer(empresa);
+  // Sin ningún paquete se muestra la tarjeta de Documentos, que invita a comprar.
+  const productos = productosDe(empresa).length ? productosDe(empresa) : [DOCUMENTOS];
   const pasos = pasosConfiguracion(empresa, kpis);
   const mes = kpis?.facturacion_mes;
   const anterior = kpis?.facturacion_mes_anterior;
@@ -89,8 +89,9 @@ export default function Dashboard() {
             <SpinnerLoading fullScreen={false} text="Cargando métricas..." />
           ) : (
             <>
-              {estadoPlanDe(empresa) === ESTADO_PLAN.SIN_CUPO && <SinCupoBanner empresa={empresa} />}
-              {alertasPlan && <PorVencerBanner empresa={empresa} alertas={alertasPlan} />}
+              {avisosDePlan(empresa).map((aviso) => (
+                <AvisoPlanBanner key={aviso.id} aviso={aviso} />
+              ))}
 
               {kpisError && (
                 <div className="p-4 bg-red-50 border border-fiscal-danger rounded-brand-lg flex items-center justify-between">
@@ -139,10 +140,12 @@ export default function Dashboard() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <ConsumoPlanCard empresa={empresa} />
-                <div className="lg:col-span-2">
-                  <AccesosRapidos />
+              <div className={`grid grid-cols-1 gap-6 ${productos.length > 1 ? "md:grid-cols-2" : "lg:grid-cols-3"}`}>
+                {productos.map((producto) => (
+                  <ConsumoPlanCard key={producto} empresa={empresa} producto={producto} />
+                ))}
+                <div className={productos.length > 1 ? "md:col-span-2" : "lg:col-span-2"}>
+                  <AccesosRapidos sinDocumentos={soloPuntoVenta(empresa)} />
                 </div>
               </div>
 

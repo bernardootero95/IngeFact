@@ -1,6 +1,6 @@
 import { Button } from "@ingefact/ui";
 import { WhatsAppIcon } from "../../plan/components/iconos";
-import { enlaceCompraPaquete, formatoFecha } from "../../plan/planEstado";
+import { DOCUMENTOS, PUNTO_VENTA, DIAS_AVISO_VENCIMIENTO, avisosDePlan, enlaceCompraPaquete, formatoFecha } from "../../plan/planEstado";
 import { consumoPlan, textoDiasPlan } from "../dashboardResumen";
 
 const BARRA_POR_TONO = {
@@ -15,29 +15,36 @@ const TEXTO_DIAS_POR_TONO = {
   critico: "text-fiscal-danger",
 };
 
-/** Consumo del paquete de documentos, vencimiento y botón para renovar o comprar. */
-export default function ConsumoPlanCard({ empresa }) {
-  const consumo = consumoPlan(empresa);
+/** Consumo de un paquete, vencimiento y botón para renovar o comprar. */
+export default function ConsumoPlanCard({ empresa, producto = DOCUMENTOS }) {
+  const consumo = consumoPlan(empresa, producto);
+  const esPuntoVenta = producto === PUNTO_VENTA;
+  // Si hay algo que avisar de este paquete, el botón ofrece lo mismo que el aviso.
+  const aviso = avisosDePlan(empresa).find((a) => a.producto === producto);
+  const accionNormal = esPuntoVenta ? "Renovar plan" : "Renovar paquete";
+  // La fecha se resalta solo si está cerca, no porque queden pocos documentos.
+  const tonoDias = consumo?.diasParaVencer <= DIAS_AVISO_VENCIMIENTO ? consumo.tono : "normal";
+  const tituloId = `consumo-${producto}`;
 
   return (
     <section
-      aria-labelledby="consumo-plan-titulo"
+      aria-labelledby={tituloId}
       className="flex flex-col rounded-brand-lg border border-neutralCustom-100 bg-white p-6 shadow-sm"
     >
-      <h3 id="consumo-plan-titulo" className="text-sm font-medium text-neutralCustom-500">
-        Tu plan
+      <h3 id={tituloId} className="text-sm font-medium text-neutralCustom-500">
+        {esPuntoVenta ? `Punto de venta${consumo.plan ? ` · Plan ${consumo.plan}` : ""}` : "Documentos de IngeFact"}
       </h3>
 
       {consumo ? (
         <>
           <p className="mt-2 text-3xl font-bold tabular-nums text-neutralCustom-800">
             {consumo.disponibles.toLocaleString("es-CO")}
-            <span className="ml-2 text-base font-medium text-neutralCustom-500">documentos disponibles</span>
+            <span className="ml-2 text-base font-medium text-neutralCustom-500">{esPuntoVenta ? "disponibles este mes" : "documentos disponibles"}</span>
           </p>
 
           <div
             role="progressbar"
-            aria-label="Documentos usados del paquete"
+            aria-label={esPuntoVenta ? "Documentos usados este mes" : "Documentos usados del paquete"}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={consumo.porcentaje}
@@ -52,8 +59,14 @@ export default function ConsumoPlanCard({ empresa }) {
             {consumo.usados.toLocaleString("es-CO")} de {consumo.max.toLocaleString("es-CO")} usados (
             {consumo.porcentaje} %)
           </p>
+          {esPuntoVenta && (
+            <p className="mt-1 text-sm text-neutralCustom-600 tabular-nums">
+              {consumo.bolsas > 0 && `${consumo.bolsas.toLocaleString("es-CO")} más en bolsas. `}
+              {consumo.renueva && `El cupo se renueva el ${formatoFecha(consumo.renueva)}.`}
+            </p>
+          )}
 
-          <p className={`mt-1 text-sm font-medium ${TEXTO_DIAS_POR_TONO[consumo.tono]}`}>
+          <p className={`mt-1 text-sm font-medium ${TEXTO_DIAS_POR_TONO[tonoDias]}`}>
             {textoDiasPlan(consumo.diasParaVencer)}
             <span className="font-normal text-neutralCustom-500"> · hasta el {formatoFecha(consumo.fechaFin)}</span>
           </p>
@@ -67,14 +80,14 @@ export default function ConsumoPlanCard({ empresa }) {
       <div className="mt-auto pt-5">
         <Button
           as="a"
-          href={enlaceCompraPaquete(empresa, { renovar: Boolean(consumo) })}
+          href={aviso?.enlace ?? enlaceCompraPaquete(empresa, { renovar: Boolean(consumo), producto })}
           target="_blank"
           rel="noopener noreferrer"
           variant={consumo?.tono === "normal" ? "secondary" : "outline"}
           icon={WhatsAppIcon}
           fullWidth
         >
-          {consumo ? "Renovar paquete" : "Adquirir paquete"}
+          {aviso?.accion ?? (consumo ? accionNormal : "Adquirir paquete")}
         </Button>
       </div>
     </section>

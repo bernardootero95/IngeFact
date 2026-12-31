@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -9,16 +9,26 @@ from src.infrastructure.db.session import Base
 
 
 class ResolucionDian(Base):
-    """Resolucion de numeracion DIAN de una empresa -- una sola por tenant
-    (sin historial/multiples por ahora, ver plan de Sprint 5). El consecutivo
+    """Resolucion de numeracion DIAN de una empresa: una para la oficina
+    (`caja_id` vacio) y una por cada caja de Punto de venta. El consecutivo
     interno lo calcula y controla IngeFact, no es editable por el tenant."""
 
     __tablename__ = "resoluciones_dian"
+    __table_args__ = (
+        Index(
+            "uq_resoluciones_dian_empresa_oficina",
+            "empresa_id",
+            unique=True,
+            postgresql_where=text("caja_id IS NULL"),
+        ),
+        Index("uq_resoluciones_dian_caja", "caja_id", unique=True),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     empresa_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False, unique=True
+        ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False
     )
+    caja_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("cajas.id", ondelete="CASCADE"))
     numero_resolucion: Mapped[str] = mapped_column(String(50), nullable=False)
     prefijo: Mapped[str] = mapped_column(String(10), nullable=False)
     rango_minimo: Mapped[int] = mapped_column(Integer, nullable=False)

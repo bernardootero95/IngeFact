@@ -12,7 +12,11 @@ from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.factura_service import _construir_customer_alegra, _construir_pago
 from src.application.habilitacion_dian_service import HabilitacionDianService
-from src.application.suscripcion_service import revisar_alerta_cuota_por_empresa, verificar_cupo_disponible
+from src.application.suscripcion_service import (
+    producto_de_factura,
+    revisar_alerta_cuota_por_empresa,
+    verificar_cupo_disponible,
+)
 from src.application.correo_documento import (
     ejecutar_envio_reportando_errores,
     enviar_nota_por_correo,
@@ -306,7 +310,7 @@ class NotaDebitoService:
         if not empresa or not empresa.id_alegra:
             raise HTTPException(status.HTTP_409_CONFLICT, "Tu empresa todavÃ­a no estÃ¡ habilitada para emitir documentos electrÃ³nicos. EscrÃ­benos para activarla.")
         HabilitacionDianService(self.db, self._alegra_client).verificar_habilitada(empresa_id, "facturacion")
-        verificar_cupo_disponible(self.db, empresa_id)
+        verificar_cupo_disponible(self.db, empresa_id, producto_de_factura(factura))
 
         # Reenvio de una nota rechazada: reutiliza el numero ya asignado (ver
         # actualizar_borrador) en vez de pedir uno nuevo.

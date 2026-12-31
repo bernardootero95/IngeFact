@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from enum import StrEnum
+from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, field_validator, model_validator
 
@@ -7,6 +8,7 @@ from src.core.nit import is_valid_dv
 from src.core.tiempo import hoy_colombia
 from src.domain.estado_plan import VIGENTE, calcular_estado_plan
 from src.domain.facturacion_plan import FacturaVentaResponse
+from src.domain.producto_suscripcion import PRODUCTO_DOCUMENTOS
 
 
 def _regimen_fiscal_valido(v: str | None) -> str | None:
@@ -115,9 +117,30 @@ class SuscripcionResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class SuscripcionPuntoVentaResponse(SuscripcionResponse):
+    """`max_documentos` es el cupo de cada mes y `documentos_usados`, lo
+    usado en el mes en curso."""
+
+    plan_id: UUID | None
+    plan_nombre: str | None
+    max_cajas: int | None
+    max_sedes: int | None
+    mes_inicio: date
+    # Dia en que vuelve a empezar el cupo; None si el plan termina antes.
+    mes_renueva: date | None
+    bolsas_disponibles: int
+    # Lo que queda del mes mas las bolsas.
+    documentos_disponibles: int
+
+
 class CambioPlanResponse(SuscripcionResponse):
     # Factura automatica de la venta; None si el cambio no fue una venta.
     factura: FacturaVentaResponse | None = None
+
+
+def suscripcion_activa_de(empresa, producto: str):
+    """La suscripcion activa de un producto, de las ya cargadas en `empresa`."""
+    return next((s for s in empresa.suscripciones if s.estado == "activa" and s.producto == producto), None)
 
 
 class EmpresaDetailResponse(BaseModel):
@@ -140,20 +163,23 @@ class EmpresaDetailResponse(BaseModel):
     id_alegra: str | None
     estado: str
     creado: datetime
+    # Paquete de Documentos.
     suscripcion: SuscripcionResponse | None = None
+    punto_venta: SuscripcionPuntoVentaResponse | None = None
     # Nombre del usuario de acceso; None = la empresa no tiene (vino del sync
     # con Alegra) y todavia no puede iniciar sesion.
     usuario_nombre: str | None = None
 
     @staticmethod
     def from_empresa(
-        empresa, documentos_usados: int | None = None, usuario_nombre: str | None = None
+        empresa, documentos_usados: int | None = None, usuario_nombre: str | None = None,
+        punto_venta: SuscripcionPuntoVentaResponse | None = None,
     ) -> "EmpresaDetailResponse":
         """`documentos_usados` es el conteo real ya calculado por el llamador
         (SuscripcionService.contar_documentos_usados, capa application -- este
         modulo de dominio no debe depender de ella) -- si no se pasa, cae al
         valor crudo de la columna (legacy, casi siempre desactualizado)."""
-        activa = next((s for s in empresa.suscripciones if s.estado == "activa"), None)
+        activa = suscripcion_activa_de(empresa, PRODUCTO_DOCUMENTOS)
         suscripcion_response = None
         if activa:
             usados = documentos_usados if documentos_usados is not None else activa.documentos_usados
@@ -190,6 +216,7 @@ class EmpresaDetailResponse(BaseModel):
             estado=empresa.estado,
             creado=empresa.creado,
             suscripcion=suscripcion_response,
+            punto_venta=punto_venta,
             usuario_nombre=usuario_nombre,
         )
 

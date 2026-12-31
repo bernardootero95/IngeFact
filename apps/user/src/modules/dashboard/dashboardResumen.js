@@ -1,4 +1,4 @@
-import { ESTADO_PLAN, alertasPorVencer, estadoPlanDe } from "../plan/planEstado";
+import { DOCUMENTOS, ESTADO_PLAN, alertasPorVencer, estadoPlanDe, paqueteDe, soloPuntoVenta } from "../plan/planEstado";
 
 const NOMBRES_MES = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -36,15 +36,15 @@ export function textoVariacion(v, mesAnterior) {
  * tono: "normal" | "aviso" (por vencer) | "critico" (sin cupo o vencido).
  * Devuelve null sin plan.
  */
-export function consumoPlan(empresa) {
-  const s = empresa?.suscripcion;
+export function consumoPlan(empresa, producto = DOCUMENTOS) {
+  const s = paqueteDe(empresa, producto);
   if (!s) return null;
-  const estado = estadoPlanDe(empresa);
+  const estado = estadoPlanDe(empresa, producto);
   const usados = Math.min(s.documentos_usados, s.max_documentos);
   const porcentaje = s.max_documentos > 0 ? Math.round((usados / s.max_documentos) * 100) : 100;
   let tono = "normal";
   if (estado === ESTADO_PLAN.SIN_CUPO || estado === ESTADO_PLAN.VENCIDO) tono = "critico";
-  else if (alertasPorVencer(empresa)) tono = "aviso";
+  else if (alertasPorVencer(empresa, producto)) tono = "aviso";
   return {
     usados: s.documentos_usados,
     max: s.max_documentos,
@@ -52,6 +52,9 @@ export function consumoPlan(empresa) {
     porcentaje,
     diasParaVencer: s.dias_para_vencer,
     fechaFin: s.fecha_fin,
+    plan: s.plan_nombre ?? null,
+    renueva: s.mes_renueva ?? null,
+    bolsas: s.bolsas_disponibles ?? 0,
     tono,
   };
 }
@@ -79,7 +82,8 @@ export function pasosConfiguracion(empresa, kpis) {
     omitible,
     omitido: omitible && !datos.hecho && omitidos.has(datos.id),
   });
-  return [
+  const conCaja = kpis?.resolucion_caja_configurada != null;
+  const pasos = [
     paso(
       {
         id: "alegra",
@@ -97,6 +101,14 @@ export function pasosConfiguracion(empresa, kpis) {
       ruta: "/settings/resolution",
       hecho: Boolean(kpis?.resolucion_configurada),
     }),
+    conCaja &&
+      paso({
+        id: "resolucion_caja",
+        titulo: "Configurar la resolución de Punto de venta",
+        ayuda: "La caja factura con su propia resolución y prefijo.",
+        ruta: "/settings/resolution?tab=punto-de-venta",
+        hecho: kpis.resolucion_caja_configurada,
+      }),
     paso({
       id: "cliente",
       titulo: "Registrar tu primer cliente",
@@ -118,7 +130,9 @@ export function pasosConfiguracion(empresa, kpis) {
       ruta: "/invoices/new",
       hecho: Boolean(kpis?.tiene_facturas),
     }),
-  ];
+  ].filter(Boolean);
+  // Con solo Punto de venta no se factura desde la oficina.
+  return soloPuntoVenta(empresa) ? pasos.filter(({ id }) => id !== "resolucion" && id !== "factura") : pasos;
 }
 
 /** Hecho u omitido: ya no queda pendiente. */

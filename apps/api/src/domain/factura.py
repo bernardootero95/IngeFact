@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, field_validator, model_validator
 
+from src.domain.cantidad import cantidad_valida
 from src.core.calculo_linea import base_gravable_iva
 
 FORMA_PAGO_CREDITO = "2"
@@ -19,9 +20,7 @@ class LineaFacturaRequest(BaseModel):
     @field_validator("cantidad")
     @classmethod
     def cantidad_positiva(cls, v: float) -> float:
-        if v <= 0:
-            raise ValueError("La cantidad debe ser mayor a 0.")
-        return v
+        return cantidad_valida(v)
 
     @field_validator("precio_unitario")
     @classmethod
@@ -146,6 +145,8 @@ class FacturaResponse(BaseModel):
     fecha_respuesta: datetime | None
     creado: datetime
     cotizacion: CotizacionDeFacturaResponse | None
+    # Caja de Punto de venta que la emitio; None = desde IngeFact.
+    caja_id: str | None = None
     lineas: list[FacturaLineaResponse]
 
     @staticmethod
@@ -177,6 +178,7 @@ class FacturaResponse(BaseModel):
             )
             if factura.cotizacion
             else None,
+            caja_id=str(factura.caja_id) if factura.caja_id else None,
             lineas=[FacturaLineaResponse.from_model(linea) for linea in factura.lineas],
         )
 

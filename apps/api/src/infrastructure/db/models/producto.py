@@ -31,12 +31,22 @@ class Producto(Base):
             unique=True,
             postgresql_where=text("eliminado IS NULL"),
         ),
+        Index(
+            "ix_productos_empresa_codigo_barras_activo",
+            "empresa_id",
+            "codigo_barras",
+            unique=True,
+            postgresql_where=text("eliminado IS NULL AND codigo_barras IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False)
     tipo: Mapped[str] = mapped_column(String(20), nullable=False, default="bien")
     codigo: Mapped[str] = mapped_column(String(50), nullable=False)
+    # El que lee el lector de Punto de venta; el codigo interno sigue siendo
+    # el que va en la factura.
+    codigo_barras: Mapped[str | None] = mapped_column(String(50))
     nombre: Mapped[str] = mapped_column(String(255), nullable=False)
     descripcion: Mapped[str | None] = mapped_column(Text)
     precio: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)

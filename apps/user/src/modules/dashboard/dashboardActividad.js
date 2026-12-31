@@ -64,12 +64,16 @@ export const estadoDocumento = (estado) =>
 
 const NOMBRE_RESOLUCION = {
   factura: "de facturación",
+  punto_venta: "de Punto de venta",
   documento_soporte: "de documento soporte",
 };
 
+const TAB_RESOLUCION = { documento_soporte: "documento-soporte", punto_venta: "punto-de-venta" };
+
 function alertaResolucion(r) {
   const nombre = `Resolución ${NOMBRE_RESOLUCION[r.tipo] ?? r.tipo} (${r.prefijo})`;
-  const base = { id: `resolucion-${r.tipo}`, ruta: "/settings/resolution", accion: "Actualizar" };
+  const ruta = `/settings/resolution${TAB_RESOLUCION[r.tipo] ? `?tab=${TAB_RESOLUCION[r.tipo]}` : ""}`;
+  const base = { id: `resolucion-${r.tipo}-${r.prefijo}`, ruta, accion: "Actualizar" };
   if (r.agotada) return { ...base, tono: "critico", texto: `${nombre} agotada: no puedes emitir más con ella.` };
   if (r.vencida) return { ...base, tono: "critico", texto: `${nombre} vencida: no puedes emitir más con ella.` };
   const partes = [];

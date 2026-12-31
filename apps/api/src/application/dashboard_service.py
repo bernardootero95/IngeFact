@@ -5,13 +5,14 @@ from sqlalchemy.orm import Session
 
 from src.application.configuracion_service import ConfiguracionService
 from src.application.suscripcion_service import (
-    UMBRAL_ALERTA_CUOTA,
     contar_documentos_aceptados,
     contar_documentos_alegra,
     contar_documentos_usados,
+    umbral_alerta,
 )
 from src.core.precio_paquete import costo_alegra_mes
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
+from src.domain.producto_suscripcion import PRODUCTO_PUNTO_VENTA
 from src.infrastructure.db.models import Empresa, Suscripcion, VentaPaquete
 
 DIAS_ALERTA_VENCIMIENTO_PLAN = 30
@@ -82,6 +83,11 @@ class DashboardService:
             )
         ).scalars()
         for suscripcion in suscripciones:
+            if suscripcion.producto == PRODUCTO_PUNTO_VENTA:
+                # Su cupo es mensual: cada mes arranca completo.
+                if suscripcion.fecha_fin >= inicio_mes.date():
+                    disponibles_inicio += suscripcion.max_documentos
+                continue
             usados = contar_documentos_usados(self.db, suscripcion, hasta=inicio_mes)
             disponibles_inicio += max(0, suscripcion.max_documentos - usados)
 
@@ -96,6 +102,9 @@ class DashboardService:
                 "id": str(venta.id),
                 "empresa_id": str(empresa.id),
                 "razon_social": empresa.razon_social,
+                "producto": venta.producto,
+                "es_bolsa": venta.es_bolsa,
+                "nombre": venta.nombre,
                 "max_documentos": venta.max_documentos,
                 "precio": float(venta.precio),
                 "fecha_compra": venta.creado,
@@ -104,6 +113,7 @@ class DashboardService:
         ]
         documentos_vendidos = sum(v["max_documentos"] for v in ventas)
         ingresos = sum(v["precio"] for v in ventas)
+        ingresos_punto_venta = sum(v["precio"] for v in ventas if v["producto"] == PRODUCTO_PUNTO_VENTA)
 
         costo_alegra = costo_alegra_mes(documentos_emitidos)
         costo_servidor = config["costo_servidor_usd"] * config["trm_usd_cop"]
@@ -116,6 +126,8 @@ class DashboardService:
             "documentos_vendidos_mes": documentos_vendidos,
             "documentos_maximos_mes": disponibles_inicio + documentos_vendidos,
             "ingresos_paquetes": ingresos,
+            "ingresos_documentos": ingresos - ingresos_punto_venta,
+            "ingresos_punto_venta": ingresos_punto_venta,
             "costo_alegra": costo_alegra,
             "costo_servidor_cop": costo_servidor,
             "costo_servidor_usd": config["costo_servidor_usd"],
@@ -145,7 +157,7 @@ class DashboardService:
         que ya usa ResolutionPanel.jsx en el panel del tenant para su
         Resolucion DIAN) y cupo de documentos (90%, mismo umbral que
         revisar_alerta_cuota_por_empresa usa para avisarle por correo al
-        tenant -- se reutiliza para que el admin vea la misma senal antes
+        tenant, 80% del mes en Punto de venta -- se reutiliza para que el admin vea la misma senal antes
         de que el cliente la reciba). "Hoy" es el dia calendario en
         Colombia, no el del servidor -- ver hoy_colombia()."""
         hoy = hoy_colombia()
@@ -165,6 +177,7 @@ class DashboardService:
             item = {
                 "empresa_id": str(empresa.id),
                 "razon_social": empresa.razon_social,
+                "producto": suscripcion.producto,
                 "max_documentos": suscripcion.max_documentos,
                 "documentos_usados": documentos_usados,
                 "porcentaje_usado": round(porcentaje_usado * 100, 1),
@@ -173,7 +186,7 @@ class DashboardService:
             }
             if dias_para_vencer <= DIAS_ALERTA_VENCIMIENTO_PLAN:
                 proximos_a_vencer.append(item)
-            if porcentaje_usado >= UMBRAL_ALERTA_CUOTA:
+            if porcentaje_usado >= umbral_alerta(suscripcion):
                 proximos_a_agotar_cupo.append(item)
 
         proximos_a_vencer.sort(key=lambda i: i["dias_para_vencer"])

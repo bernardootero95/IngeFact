@@ -22,6 +22,7 @@ from src.core.representacion_pdf_common import (
     render_emisor_html,
     render_filas_lineas,
 )
+from src.domain.cantidad import formatear_cantidad
 from src.infrastructure.db.models import DocumentoSoporte, Empresa
 
 MONEDA = "COP"
@@ -70,7 +71,7 @@ def _render_tabla_lineas_html(documento: DocumentoSoporte) -> str:
             <tr>
               <td>{linea.codigo or "-"}</td>
               <td>{linea.descripcion}</td>
-              <td class="num">{linea.cantidad}</td>
+              <td class="num">{formatear_cantidad(linea.cantidad)}</td>
               <td class="num">{formatear_cop(float(linea.precio_unitario))}</td>
               <td class="num total-linea">{formatear_cop(float(linea.total_linea))}</td>
             </tr>

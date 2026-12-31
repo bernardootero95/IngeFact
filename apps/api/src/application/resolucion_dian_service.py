@@ -40,27 +40,54 @@ def _mapear_resolucion_alegra(r: dict) -> CargarResolucionAlegraResponse | None:
         return None
 
 
+def _sin_resolucion(caja_id: uuid.UUID | None) -> str:
+    if caja_id is None:
+        return "Esta empresa no tiene una Resolucion DIAN configurada."
+    return "La caja no tiene una resolución DIAN configurada."
+
+
 class ResolucionDianService:
-    """Resolucion de numeracion DIAN del tenant -- una sola por empresa (sin
-    historial/multiples, ver plan de Sprint 5). El consecutivo interno lo
-    calcula y controla IngeFact, nunca el tenant."""
+    """Resolucion de numeracion DIAN del tenant: una para la oficina y una
+    por cada caja de Punto de venta (`caja_id`; sin el, la de la oficina). El
+    consecutivo interno lo calcula y controla IngeFact, nunca el tenant."""
 
     def __init__(self, db: Session, alegra_client: AlegraClient | None = None):
         self.db = db
         self._alegra_client = alegra_client or AlegraClient()
 
-    def obtener(self, empresa_id: uuid.UUID) -> ResolucionDian | None:
+    @staticmethod
+    def _condiciones(empresa_id: uuid.UUID, caja_id: uuid.UUID | None) -> tuple:
+        de_la_caja = ResolucionDian.caja_id.is_(None) if caja_id is None else ResolucionDian.caja_id == caja_id
+        return ResolucionDian.empresa_id == empresa_id, de_la_caja
+
+    def obtener(self, empresa_id: uuid.UUID, caja_id: uuid.UUID | None = None) -> ResolucionDian | None:
         return self.db.execute(
-            select(ResolucionDian).where(ResolucionDian.empresa_id == empresa_id)
+            select(ResolucionDian).where(*self._condiciones(empresa_id, caja_id))
         ).scalar_one_or_none()
 
-    def obtener_o_404(self, empresa_id: uuid.UUID) -> ResolucionDian:
-        resolucion = self.obtener(empresa_id)
+    def obtener_o_404(self, empresa_id: uuid.UUID, caja_id: uuid.UUID | None = None) -> ResolucionDian:
+        resolucion = self.obtener(empresa_id, caja_id)
         if resolucion is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Esta empresa no tiene una Resolucion DIAN configurada.")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, _sin_resolucion(caja_id))
         return resolucion
 
-    def guardar(self, empresa_id: uuid.UUID, data: GuardarResolucionDianRequest) -> ResolucionDian:
+    def _verificar_prefijo_libre(self, empresa_id: uuid.UUID, caja_id: uuid.UUID | None, prefijo: str) -> None:
+        """Dos resoluciones de la misma empresa con el mismo prefijo podrian
+        repetir numeros: cada caja necesita el suyo."""
+        propia = self.obtener(empresa_id, caja_id)
+        prefijos = self.db.execute(
+            select(ResolucionDian.id).where(ResolucionDian.empresa_id == empresa_id, ResolucionDian.prefijo == prefijo)
+        ).scalars()
+        if any(propia is None or id_ != propia.id for id_ in prefijos):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"El prefijo {prefijo} ya lo usa otra resolución de tu empresa. "
+                "La oficina y cada caja necesitan una resolución con su propio prefijo.",
+            )
+
+    def guardar(
+        self, empresa_id: uuid.UUID, data: GuardarResolucionDianRequest, caja_id: uuid.UUID | None = None
+    ) -> ResolucionDian:
         """Upsert. El consecutivo se resetea a rango_minimo mientras no se
         haya incrementado todavia (consecutivo_actual == rango_minimo) --
         una vez `incrementar_consecutivo` avanzo el contador (Sprint 8,
@@ -82,10 +109,11 @@ class ResolucionDianService:
         incremento el contador emitiendo sus propios documentos dentro del
         rango vigente, no se permite retroceder (evita repetir numeracion ya
         usada), pero si avanzarlo."""
-        resolucion = self.obtener(empresa_id)
+        self._verificar_prefijo_libre(empresa_id, caja_id, data.prefijo)
+        resolucion = self.obtener(empresa_id, caja_id)
         existia = resolucion is not None
         if resolucion is None:
-            resolucion = ResolucionDian(empresa_id=empresa_id)
+            resolucion = ResolucionDian(empresa_id=empresa_id, caja_id=caja_id)
             consecutivo_iniciado = False
             agotada = False
         else:
@@ -154,8 +182,8 @@ class ResolucionDianService:
 
         return ListaResolucionesAlegraResponse(resoluciones=resoluciones)
 
-    def validar_ante_alegra(self, empresa_id: uuid.UUID) -> ResolucionDian:
-        resolucion = self.obtener_o_404(empresa_id)
+    def validar_ante_alegra(self, empresa_id: uuid.UUID, caja_id: uuid.UUID | None = None) -> ResolucionDian:
+        resolucion = self.obtener_o_404(empresa_id, caja_id)
         empresa = self.db.get(Empresa, empresa_id)
 
         validar_resolucion_ante_alegra(
@@ -166,7 +194,7 @@ class ResolucionDianService:
         self.db.refresh(resolucion)
         return resolucion
 
-    def incrementar_consecutivo(self, empresa_id: uuid.UUID) -> int:
+    def incrementar_consecutivo(self, empresa_id: uuid.UUID, caja_id: uuid.UUID | None = None) -> int:
         """UPDATE atomico de una sola sentencia -- Postgres serializa las
         filas en conflicto sin necesidad de un SELECT ... FOR UPDATE
         explicito. Pensado para que Sprint 8 (emision de facturas) solo
@@ -184,7 +212,7 @@ class ResolucionDianService:
         resultado = self.db.execute(
             update(ResolucionDian)
             .where(
-                ResolucionDian.empresa_id == empresa_id,
+                *self._condiciones(empresa_id, caja_id),
                 ResolucionDian.consecutivo_actual <= ResolucionDian.rango_maximo,
             )
             .values(consecutivo_actual=ResolucionDian.consecutivo_actual + 1)
@@ -194,15 +222,16 @@ class ResolucionDianService:
         self.db.commit()
 
         if fila is None:
-            resolucion = self.obtener(empresa_id)
-            if resolucion is None:
-                raise HTTPException(status.HTTP_404_NOT_FOUND, "Esta empresa no tiene una Resolucion DIAN configurada.")
+            if self.obtener(empresa_id, caja_id) is None:
+                raise HTTPException(status.HTTP_404_NOT_FOUND, _sin_resolucion(caja_id))
             raise HTTPException(
                 status.HTTP_409_CONFLICT, "Se agoto el rango de numeracion de la Resolucion DIAN configurada."
             )
         return fila[0]
 
-    def revertir_consecutivo(self, empresa_id: uuid.UUID, consecutivo: int) -> bool:
+    def revertir_consecutivo(
+        self, empresa_id: uuid.UUID, consecutivo: int, caja_id: uuid.UUID | None = None
+    ) -> bool:
         """Devuelve el numero obtenido con incrementar_consecutivo() cuando Alegra
         rechazo el envio con un 4xx (no creo ningun documento). Ver
         src/application/consecutivo.py para cuando es seguro y cuando no."""
@@ -210,7 +239,7 @@ class ResolucionDianService:
             self.db,
             ResolucionDian,
             consecutivo,
-            ResolucionDian.empresa_id == empresa_id,
+            *self._condiciones(empresa_id, caja_id),
             empresa_id=empresa_id,
             offset=1,
         )

@@ -10,6 +10,7 @@ hacia terceros (phishing con nuestra marca).
 Colores con contraste AA sobre blanco: texto #1e293b, secundario #475569,
 boton #1E7A1B (brand-600) con texto blanco."""
 
+from datetime import date
 from html import escape
 
 from src.core.legal import URL_POLITICA_DATOS, URL_SITIO
@@ -260,3 +261,20 @@ def plantilla_alerta_cuota(razon_social: str, documentos_usados: int, max_docume
     """
     motivo = "Recibes este correo porque tu empresa tiene un paquete de documentos activo en IngeFact."
     return subject, _layout(contenido, motivo)
+
+
+def plantilla_alerta_cuota_punto_venta(
+    razon_social: str, documentos_usados: int, documentos_mes: int, renueva: date
+) -> tuple[str, str]:
+    subject = "El cupo de este mes de tu Punto de venta está por agotarse"
+    contenido = f"""
+      <h2>Hola, {_e(razon_social)}</h2>
+      <p>Ya usaste <strong>{_e(documentos_usados)} de {_e(documentos_mes)}</strong> documentos del cupo de este mes de
+      tu Punto de venta. El cupo se renueva el {_e(f"{renueva:%d/%m/%Y}")}.</p>
+      <p>Si se agota antes, no podrás vender en la caja hasta esa fecha. Para seguir vendiendo puedes comprar una bolsa
+      de documentos o pasarte a un plan mayor.</p>
+      <p>Escríbenos y te ayudamos a tiempo.</p>
+    """
+    motivo = "Recibes este correo porque tu empresa tiene un plan de Punto de venta activo en IngeFact."
+    return subject, _layout(contenido, motivo)
+

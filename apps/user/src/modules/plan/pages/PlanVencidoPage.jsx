@@ -9,9 +9,44 @@ import logo from "../../../assets/logo 2.png";
 import PlanAvisoModal from "../components/PlanAvisoModal";
 import DocumentosDescargables from "../components/DocumentosDescargables";
 import { DownloadIcon, WhatsAppIcon } from "../components/iconos";
-import { ESTADO_PLAN, avisoPendiente, enlaceCompraPaquete, formatoFecha, marcarAvisoVisto } from "../planEstado";
+import {
+  ESTADO_PLAN,
+  PUNTO_VENTA,
+  avisoPendiente,
+  enlaceCompraPaquete,
+  formatoFecha,
+  marcarAvisoVisto,
+  paqueteDe,
+  productosDe,
+} from "../planEstado";
 
 const CARD = "rounded-brand-lg border border-neutralCustom-100 bg-white p-6 shadow-sm";
+
+function Dato({ etiqueta, children }) {
+  return (
+    <div>
+      <dt className="text-xs font-medium uppercase text-neutralCustom-500">{etiqueta}</dt>
+      <dd className="mt-1 text-sm font-medium tabular-nums text-neutralCustom-800">{children}</dd>
+    </div>
+  );
+}
+
+function DatosPaquete({ paquete, esPuntoVenta }) {
+  const usados = paquete.documentos_usados.toLocaleString("es-CO");
+  const maximo = paquete.max_documentos.toLocaleString("es-CO");
+  const restantes = Math.max(paquete.max_documentos - paquete.documentos_usados, 0).toLocaleString("es-CO");
+  return (
+    <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-neutralCustom-100 pt-6 sm:grid-cols-3">
+      <Dato etiqueta={esPuntoVenta ? "Punto de venta" : "Vigencia"}>
+        {formatoFecha(paquete.fecha_inicio)} – {formatoFecha(paquete.fecha_fin)}
+      </Dato>
+      <Dato etiqueta={esPuntoVenta ? "Usados el último mes" : "Documentos usados"}>
+        {usados} de {maximo}
+      </Dato>
+      {!esPuntoVenta && <Dato etiqueta="Documentos sin usar">{restantes} (vencieron con el plan)</Dato>}
+    </dl>
+  );
+}
 
 /**
  * Lo unico que ve el cliente con el plan vencido, en cualquier ruta: un aviso
@@ -22,8 +57,9 @@ const CARD = "rounded-brand-lg border border-neutralCustom-100 bg-white p-6 shad
 export default function PlanVencidoPage({ empresa }) {
   const navigate = useNavigate();
   const { profile, logout } = useAuthStore();
-  const suscripcion = empresa.suscripcion;
-  const enlaceCompra = enlaceCompraPaquete(empresa);
+  const productos = productosDe(empresa);
+  const vencio = formatoFecha(productos.map((p) => paqueteDe(empresa, p).fecha_fin).sort().at(-1));
+  const enlaceCompra = enlaceCompraPaquete(empresa, { producto: productos[0], renovar: productos[0] === PUNTO_VENTA });
   const [avisoAbierto, setAvisoAbierto] = useState(() => avisoPendiente(empresa.id, ESTADO_PLAN.VENCIDO));
   const [bajandoExcel, setBajandoExcel] = useState(false);
   const [toast, setToast] = useState({ message: null, type: "success" });
@@ -51,8 +87,6 @@ export default function PlanVencidoPage({ empresa }) {
     navigate("/login", { replace: true });
   };
 
-  const restantes = Math.max((suscripcion?.max_documentos ?? 0) - (suscripcion?.documentos_usados ?? 0), 0);
-
   return (
     <div className="flex min-h-screen flex-col bg-neutralCustom-50 font-sans">
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-neutralCustom-100 bg-white px-4 md:px-8">
@@ -77,7 +111,7 @@ export default function PlanVencidoPage({ empresa }) {
                 Tu plan está vencido
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutralCustom-600">
-                Tu paquete venció el {formatoFecha(suscripcion?.fecha_fin)}. Mientras no adquieras uno nuevo no podrás
+                Tu paquete venció el {vencio}. Mientras no adquieras uno nuevo no podrás
                 emitir documentos ni usar el resto de IngeFact, pero tu información sigue guardada y puedes descargarla
                 aquí.
               </p>
@@ -96,27 +130,13 @@ export default function PlanVencidoPage({ empresa }) {
             </Button>
           </div>
 
-          <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-neutralCustom-100 pt-6 sm:grid-cols-3">
-            <div>
-              <dt className="text-xs font-medium uppercase text-neutralCustom-500">Vigencia</dt>
-              <dd className="mt-1 text-sm font-medium tabular-nums text-neutralCustom-800">
-                {formatoFecha(suscripcion?.fecha_inicio)} – {formatoFecha(suscripcion?.fecha_fin)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium uppercase text-neutralCustom-500">Documentos usados</dt>
-              <dd className="mt-1 text-sm font-medium tabular-nums text-neutralCustom-800">
-                {(suscripcion?.documentos_usados ?? 0).toLocaleString("es-CO")} de{" "}
-                {(suscripcion?.max_documentos ?? 0).toLocaleString("es-CO")}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium uppercase text-neutralCustom-500">Documentos sin usar</dt>
-              <dd className="mt-1 text-sm font-medium tabular-nums text-neutralCustom-800">
-                {restantes.toLocaleString("es-CO")} (vencieron con el plan)
-              </dd>
-            </div>
-          </dl>
+          {productos.map((producto) => (
+            <DatosPaquete
+              key={producto}
+              paquete={paqueteDe(empresa, producto)}
+              esPuntoVenta={producto === PUNTO_VENTA}
+            />
+          ))}
         </section>
 
         <section aria-labelledby="excel-titulo" className={CARD}>
@@ -157,7 +177,7 @@ export default function PlanVencidoPage({ empresa }) {
         onCerrar={cerrarAviso}
       >
         <p>
-          Tu paquete de documentos venció el {formatoFecha(suscripcion?.fecha_fin)}. Ya no tienes un plan activo, así
+          Tu paquete venció el {vencio}. Ya no tienes un plan activo, así
           que no puedes emitir documentos ni usar IngeFact.
         </p>
         <p>Puedes descargar tu información mientras tanto. Adquiere un nuevo paquete para seguir facturando.</p>

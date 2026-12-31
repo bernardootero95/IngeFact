@@ -8,6 +8,7 @@ import Footer from "../../../components/Footer";
 import KpiCard from "../components/KpiCard";
 import HistoricoCard from "../components/HistoricoCard";
 import { DesgloseGanancia, VentasMes } from "../components/FinanzasMes";
+import { NOMBRE_PRODUCTO } from "../../companies/cambioPlan";
 import { formatoCop, formatoNumero, mesActualColombia, mesLargo, variacion } from "../../conciliacion/conciliacion";
 
 function ClienteAlertaList({ titulo, descripcion, clientes, emptyLabel, renderMetrica, onVerCliente }) {
@@ -29,12 +30,14 @@ function ClienteAlertaList({ titulo, descripcion, clientes, emptyLabel, renderMe
         <ul className="max-h-72 overflow-y-auto divide-y divide-neutralCustom-100 pr-1" tabIndex={0} aria-label={titulo}>
           {clientes.map((cliente) => (
             <li
-              key={cliente.empresa_id}
+              key={`${cliente.empresa_id}-${cliente.producto}`}
               className="py-3 flex items-center justify-between gap-3 first:pt-0 last:pb-0"
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-neutralCustom-800 truncate">{cliente.razon_social}</p>
-                <p className="text-xs text-neutralCustom-500 mt-0.5">{renderMetrica(cliente)}</p>
+                <p className="text-xs text-neutralCustom-500 mt-0.5">
+                  {NOMBRE_PRODUCTO[cliente.producto]} · {renderMetrica(cliente)}
+                </p>
               </div>
               <Button onClick={() => onVerCliente(cliente.empresa_id)} variant="link" size="sm" className="shrink-0">
                 Gestionar
@@ -96,7 +99,7 @@ export default function Dashboard() {
   const anterior = meses[meses.length - 2];
   const finanzas = kpis?.finanzas_mes;
   const enGanancia = (finanzas?.ganancia ?? 0) >= 0;
-  const verCliente = (id) => navigate(`/admin/companies/${id}/edit`);
+  const verCliente = (id) => navigate(`/admin/companies/${id}/edit?tab=paquetes`);
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-neutralCustom-50 font-sans">
@@ -196,7 +199,7 @@ export default function Dashboard() {
               />
               <ClienteAlertaList
                 titulo="Clientes próximos a agotar su cupo"
-                descripcion="90% o más de los documentos de su plan ya usados."
+                descripcion="Documentos: 90 % o más del paquete. Punto de venta: 80 % o más del cupo del mes."
                 clientes={kpis.clientes_proximos_a_agotar_cupo}
                 emptyLabel="Ningún cliente está cerca de su cupo."
                 onVerCliente={verCliente}

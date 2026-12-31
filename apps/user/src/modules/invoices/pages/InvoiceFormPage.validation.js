@@ -1,4 +1,4 @@
-import { calcularLinea } from "@ingefact/utils";
+import { calcularLinea, errorCantidad } from "@ingefact/utils";
 
 export function validateCliente(clienteId) {
   if (!clienteId) return "Debes seleccionar un cliente.";
@@ -11,9 +11,7 @@ export function validateFecha(fecha) {
 }
 
 export function validateLineaCantidad(cantidad) {
-  const numero = Number(cantidad);
-  if (!cantidad || Number.isNaN(numero) || numero <= 0) return "La cantidad debe ser mayor a 0.";
-  return "";
+  return errorCantidad(cantidad);
 }
 
 export function validateLineaPrecio(precio) {
@@ -26,7 +24,7 @@ export function validateLineas(lineas) {
   if (lineas.length === 0) return "Agrega al menos una línea.";
   if (lineas.some((linea) => !linea.producto_id)) return "Selecciona un producto en todas las líneas.";
   if (lineas.some((linea) => Boolean(validateLineaCantidad(linea.cantidad)))) {
-    return "Revisa las cantidades: deben ser mayores a 0.";
+    return "Revisa las cantidades: deben ser mayores a 0 y con hasta 3 decimales.";
   }
   if (lineas.some((linea) => Boolean(validateLineaPrecio(linea.precio_unitario)))) {
     return "Revisa los precios: deben ser mayores a 0.";

@@ -2,13 +2,15 @@ import logging
 from datetime import datetime, time
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 from sqlalchemy.orm import Session
 
 from src.application import documentos_alegra
+from src.application.conteo_punto_venta import mes_actual, saldo_bolsas, ventana_del_mes
 from src.core.email_client import EmailClient, EmailSendError
-from src.core.email_templates import plantilla_alerta_cuota
+from src.core.email_templates import plantilla_alerta_cuota, plantilla_alerta_cuota_punto_venta
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
+from src.domain.producto_suscripcion import PRODUCTO_DOCUMENTOS, PRODUCTO_PUNTO_VENTA
 from src.infrastructure.db.models import (
     DocumentoSoporte,
     Empresa,
@@ -25,11 +27,23 @@ from src.infrastructure.db.models import (
 logger = logging.getLogger(__name__)
 
 UMBRAL_ALERTA_CUOTA = 0.9
+# El cupo de Punto de venta es de un mes: se avisa antes para que alcance el
+# tiempo de comprar una bolsa.
+UMBRAL_ALERTA_CUOTA_PUNTO_VENTA = 0.8
+
+
+def producto_de_factura(factura: Factura) -> str:
+    """Cupo que gasta la factura (y sus notas): el de Punto de venta si se
+    hizo en una caja, el de Documentos si se hizo desde la oficina."""
+    return PRODUCTO_PUNTO_VENTA if factura.caja_id is not None else PRODUCTO_DOCUMENTOS
 
 
 def periodo_de_conteo(suscripcion: Suscripcion) -> tuple[datetime, datetime]:
     """Instantes entre los que se cuenta el consumo del plan (ver
-    contar_documentos_usados para el porque de la zona horaria)."""
+    contar_documentos_usados para el porque de la zona horaria). El de Punto
+    de venta es el mes en curso."""
+    if suscripcion.producto == PRODUCTO_PUNTO_VENTA:
+        return ventana_del_mes(suscripcion)
     inicio = suscripcion.inicio_conteo or datetime.combine(
         suscripcion.fecha_inicio, time.min, tzinfo=ZONA_HORARIA_COLOMBIA
     )
@@ -62,17 +76,27 @@ def contar_documentos_usados(db: Session, suscripcion: Suscripcion, hasta: datet
         # Corte opcional: documentos usados hasta un instante (ej. al 1ro de
         # mes, para saber el cupo con el que arranco el mes).
         fin = min(fin, hasta)
-    return contar_documentos_aceptados(db, inicio, fin, empresa_id=suscripcion.empresa_id)
+    return contar_documentos_aceptados(
+        db, inicio, fin, empresa_id=suscripcion.empresa_id, producto=suscripcion.producto
+    )
 
 
-def contar_documentos_aceptados(db: Session, inicio: datetime, fin: datetime, empresa_id=None) -> int:
+def contar_documentos_aceptados(
+    db: Session, inicio: datetime, fin: datetime, empresa_id=None, producto: str | None = None
+) -> int:
     """Documentos que se le cobran al tenant entre `inicio` y `fin` (ver
     contar_documentos_usados para que cuenta y por que). Sin `empresa_id`
-    cuenta los de toda la plataforma. Los eventos del receptor se cobran por
+    cuenta los de toda la plataforma y sin `producto` los de ambos. Punto de
+    venta solo emite facturas y sus notas. Los eventos del receptor se cobran por
     factura recibida, no por evento (decision de negocio 2026-10-31); lo que
     cobra Alegra va en contar_documentos_alegra."""
-    return _contar_sin_eventos(db, inicio, fin, empresa_id) + _contar_facturas_recibidas_cobradas(
-        db, inicio, fin, empresa_id
+    total = _contar_facturas_y_notas(db, inicio, fin, empresa_id, producto)
+    if producto == PRODUCTO_PUNTO_VENTA:
+        return total
+    return (
+        total
+        + _contar_soporte_y_nomina(db, inicio, fin, empresa_id)
+        + _contar_facturas_recibidas_cobradas(db, inicio, fin, empresa_id)
     )
 
 
@@ -92,38 +116,47 @@ def _eventos_cobrables() -> tuple:
     return documentos_alegra.eventos_cobrables()
 
 
-def _contar_sin_eventos(db: Session, inicio: datetime, fin: datetime, empresa_id=None) -> int:
-    """Facturas, notas, documentos soporte y nomina: uno por documento."""
-    total = db.execute(
+def _filtro_origen(modelo, producto: str | None) -> tuple:
+    """Condicion que deja solo los documentos de un producto. Las notas van
+    con el de su factura."""
+    if producto is None:
+        return ()
+    if modelo not in (Factura, NotaCredito, NotaDebito):
+        return () if producto == PRODUCTO_DOCUMENTOS else (false(),)
+    de_caja = Factura.caja_id.is_not(None) if producto == PRODUCTO_PUNTO_VENTA else Factura.caja_id.is_(None)
+    return (de_caja,) if modelo is Factura else (modelo.factura.has(de_caja),)
+
+
+def _contar(db: Session, modelo, estados: tuple[str, ...], inicio, fin, empresa_id, producto: str | None = None) -> int:
+    return db.execute(
         select(func.count())
-        .select_from(Factura)
+        .select_from(modelo)
         .where(
-            *_filtro_empresa(Factura.empresa_id, empresa_id),
-            Factura.estado.in_(("aceptada", "anulada")),
-            Factura.fecha_envio >= inicio,
-            Factura.fecha_envio <= fin,
+            *_filtro_empresa(modelo.empresa_id, empresa_id),
+            *_filtro_origen(modelo, producto),
+            modelo.estado.in_(estados),
+            modelo.fecha_envio >= inicio,
+            modelo.fecha_envio <= fin,
         )
     ).scalar_one()
 
+
+def _contar_facturas_y_notas(db: Session, inicio, fin, empresa_id=None, producto: str | None = None) -> int:
+    return sum(
+        _contar(db, modelo, estados, inicio, fin, empresa_id, producto)
+        for modelo, estados in (
+            (Factura, ("aceptada", "anulada")),
+            (NotaCredito, ("aceptada",)),
+            (NotaDebito, ("aceptada",)),
+        )
+    )
+
+
+def _contar_soporte_y_nomina(db: Session, inicio: datetime, fin: datetime, empresa_id=None) -> int:
     # Nomina anulada cuenta igual que Factura anulada (el comprobante si se
     # emitio). Documento Soporte usa el estado en masculino ("aceptado").
-    estados_por_modelo = (
-        (NotaCredito, ("aceptada",)),
-        (NotaDebito, ("aceptada",)),
-        (DocumentoSoporte, ("aceptado",)),
-        (Nomina, ("aceptada", "anulada")),
-    )
-    for modelo, estados in estados_por_modelo:
-        total += db.execute(
-            select(func.count())
-            .select_from(modelo)
-            .where(
-                *_filtro_empresa(modelo.empresa_id, empresa_id),
-                modelo.estado.in_(estados),
-                modelo.fecha_envio >= inicio,
-                modelo.fecha_envio <= fin,
-            )
-        ).scalar_one()
+    total = _contar(db, DocumentoSoporte, ("aceptado",), inicio, fin, empresa_id)
+    total += _contar(db, Nomina, ("aceptada", "anulada"), inicio, fin, empresa_id)
 
     # La anulacion de una nomina (nota de eliminacion) es un documento aparte
     # ante la DIAN y descuenta el suyo, ademas del comprobante original.
@@ -164,60 +197,91 @@ def _contar_facturas_recibidas_cobradas(db: Session, inicio: datetime, fin: date
 
 
 MENSAJE_SIN_SUSCRIPCION = "Esta empresa no tiene una suscripcion activa."
+MENSAJE_SIN_PUNTO_VENTA = "Tu empresa no tiene un plan de Punto de venta."
 
 
-def obtener_suscripcion_activa(db: Session, empresa_id) -> Suscripcion | None:
+def _mensaje_sin_plan(producto: str) -> str:
+    return MENSAJE_SIN_PUNTO_VENTA if producto == PRODUCTO_PUNTO_VENTA else MENSAJE_SIN_SUSCRIPCION
+
+
+def obtener_suscripciones_activas(db: Session, empresa_id) -> list[Suscripcion]:
+    return list(
+        db.execute(
+            select(Suscripcion)
+            .where(Suscripcion.empresa_id == empresa_id, Suscripcion.estado == "activa")
+            .order_by(Suscripcion.producto)
+        ).scalars()
+    )
+
+
+def obtener_suscripcion_activa(db: Session, empresa_id, producto: str = PRODUCTO_DOCUMENTOS) -> Suscripcion | None:
     return db.execute(
-        select(Suscripcion).where(Suscripcion.empresa_id == empresa_id, Suscripcion.estado == "activa")
+        select(Suscripcion).where(
+            Suscripcion.empresa_id == empresa_id,
+            Suscripcion.producto == producto,
+            Suscripcion.estado == "activa",
+        )
     ).scalar_one_or_none()
 
 
-def motivo_plan_no_vigente(db: Session, empresa_id) -> str | None:
+def motivo_plan_no_vigente(db: Session, empresa_id, producto: str = PRODUCTO_DOCUMENTOS) -> str | None:
     """None si la empresa tiene una suscripcion activa y sin vencer; si no,
     el motivo. Un plan vencido bloquea todo envio a la DIAN aunque el
     documento no descuente cupo (decision de negocio 2026-10-31): antes,
     pasada fecha_fin, el conteo dejaba de sumar y el plan nunca se agotaba."""
-    suscripcion = obtener_suscripcion_activa(db, empresa_id)
+    suscripcion = obtener_suscripcion_activa(db, empresa_id, producto)
     if suscripcion is None:
-        return MENSAJE_SIN_SUSCRIPCION
+        return _mensaje_sin_plan(producto)
     if suscripcion.fecha_fin < hoy_colombia():
+        plan = "plan de Punto de venta" if producto == PRODUCTO_PUNTO_VENTA else "plan"
         return (
-            f"Tu plan venció el {suscripcion.fecha_fin:%d/%m/%Y}. "
+            f"Tu {plan} venció el {suscripcion.fecha_fin:%d/%m/%Y}. "
             "Renuévalo para seguir enviando documentos a la DIAN."
         )
     return None
 
 
 def mensaje_plan_vencido(db: Session, empresa_id) -> str | None:
-    """Motivo del bloqueo si el plan activo de la empresa ya vencio; None si
-    sigue vigente o si no tiene plan (una empresa sin plan no queda en modo
-    restringido: aun no ha comprado nada)."""
-    suscripcion = obtener_suscripcion_activa(db, empresa_id)
-    if suscripcion is None or suscripcion.fecha_fin >= hoy_colombia():
+    """Motivo del bloqueo si todos los planes de la empresa ya vencieron;
+    None si alguno sigue vigente o si no tiene ninguno (una empresa sin plan
+    no queda en modo restringido: aun no ha comprado nada)."""
+    vencimientos = [s.fecha_fin for s in obtener_suscripciones_activas(db, empresa_id)]
+    if not vencimientos or max(vencimientos) >= hoy_colombia():
         return None
     return (
-        f"Tu plan venció el {suscripcion.fecha_fin:%d/%m/%Y}. Solo puedes consultar tu estado y descargar tu "
+        f"Tu plan venció el {max(vencimientos):%d/%m/%Y}. Solo puedes consultar tu estado y descargar tu "
         "información hasta que adquieras un nuevo paquete."
     )
 
 
-def verificar_plan_vigente(db: Session, empresa_id) -> None:
+def verificar_plan_vigente(db: Session, empresa_id, producto: str = PRODUCTO_DOCUMENTOS) -> None:
     """Para envios que no descuentan cupo (eventos sobre una factura
     recibida ya cobrada): solo exige el plan vigente."""
-    motivo = motivo_plan_no_vigente(db, empresa_id)
+    motivo = motivo_plan_no_vigente(db, empresa_id, producto)
     if motivo:
         raise HTTPException(status.HTTP_409_CONFLICT, motivo)
 
 
-def verificar_cupo_disponible(db: Session, empresa_id) -> None:
+def verificar_cupo_disponible(db: Session, empresa_id, producto: str = PRODUCTO_DOCUMENTOS) -> None:
     """Bloquea CUALQUIER transmision a la DIAN (facturas, notas credito y
     debito, anulaciones, documentos soporte, nomina y su anulacion, eventos
     del receptor) si la empresa no tiene un plan vigente o ya agoto su
     cupo. Decision de negocio del 2026-09-24: sin documentos disponibles no
     se envia nada a la DIAN."""
-    verificar_plan_vigente(db, empresa_id)
-    if _cupo_para_enviar(db, empresa_id) == 0:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Se agoto el cupo de documentos del plan actual.")
+    verificar_plan_vigente(db, empresa_id, producto)
+    if _cupo_para_enviar(db, empresa_id, producto) == 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, _mensaje_cupo_agotado(db, empresa_id, producto))
+
+
+def _mensaje_cupo_agotado(db: Session, empresa_id, producto: str) -> str:
+    if producto != PRODUCTO_PUNTO_VENTA:
+        return "Se agoto el cupo de documentos del plan actual."
+    suscripcion = obtener_suscripcion_activa(db, empresa_id, producto)
+    _, renueva = mes_actual(suscripcion)
+    salida = "Compra una bolsa de documentos o pásate a un plan mayor para seguir vendiendo"
+    if renueva <= suscripcion.fecha_fin:
+        return f"Se agotó el cupo de Punto de venta de este mes; se renueva el {renueva:%d/%m/%Y}. {salida}."
+    return f"Se agotó el cupo de Punto de venta de este mes. {salida}."
 
 
 # Estado de cada documento ya transmitido que aun espera la respuesta de la
@@ -231,21 +295,24 @@ _ESTADOS_EN_VUELO = (
 )
 
 
-def documentos_en_vuelo(db: Session, empresa_id) -> int:
+def documentos_en_vuelo(db: Session, empresa_id, producto: str = PRODUCTO_DOCUMENTOS) -> int:
     """Documentos ya transmitidos sin respuesta de la DIAN. No se cobran
     (pueden terminar rechazados), pero si reservan cupo: sin esto, mientras
     la DIAN tarda se podia seguir enviando por encima del plan."""
     return sum(
         db.execute(
             select(func.count()).select_from(modelo).where(
-                modelo.empresa_id == empresa_id, modelo.estado == estado, modelo.eliminado.is_(None)
+                modelo.empresa_id == empresa_id,
+                *_filtro_origen(modelo, producto),
+                modelo.estado == estado,
+                modelo.eliminado.is_(None),
             )
         ).scalar_one()
         for modelo, estado in _ESTADOS_EN_VUELO
     )
 
 
-def _cupo_para_enviar(db: Session, empresa_id) -> int | None:
+def _cupo_para_enviar(db: Session, empresa_id, producto: str = PRODUCTO_DOCUMENTOS) -> int | None:
     """Cupo que queda para un envio nuevo: lo disponible menos lo que ya se
     transmitio y espera respuesta. La serializacion por empresa
     (envio_exclusivo) garantiza que esta lectura no la comparten dos envios.
@@ -255,19 +322,21 @@ def _cupo_para_enviar(db: Session, empresa_id) -> int | None:
     dos lecturas. En este orden ese documento cuenta dos veces (se niega un
     envio que si cabia, una sola vez); en el orden inverso no contaba en
     ninguna y se regalaba un documento por encima del plan (run-2)."""
-    en_vuelo = documentos_en_vuelo(db, empresa_id)
-    disponibles = documentos_disponibles(db, empresa_id)
+    en_vuelo = documentos_en_vuelo(db, empresa_id, producto)
+    disponibles = documentos_disponibles(db, empresa_id, producto)
     if disponibles is None:
         return None
     return max(disponibles - en_vuelo, 0)
 
 
-def documentos_disponibles(db: Session, empresa_id) -> int | None:
-    """Documentos que le quedan a la suscripcion activa; None si no hay una."""
-    suscripcion = obtener_suscripcion_activa(db, empresa_id)
+def documentos_disponibles(db: Session, empresa_id, producto: str = PRODUCTO_DOCUMENTOS) -> int | None:
+    """Documentos que le quedan a la suscripcion activa (en Punto de venta,
+    los del mes mas los de sus bolsas); None si no hay una."""
+    suscripcion = obtener_suscripcion_activa(db, empresa_id, producto)
     if suscripcion is None:
         return None
-    return max(suscripcion.max_documentos - contar_documentos_usados(db, suscripcion), 0)
+    del_plan = max(suscripcion.max_documentos - contar_documentos_usados(db, suscripcion), 0)
+    return del_plan + (saldo_bolsas(db, suscripcion) if producto == PRODUCTO_PUNTO_VENTA else 0)
 
 
 def mensaje_cupo_insuficiente(disponibles: int | None, necesarios: int) -> str | None:
@@ -289,43 +358,63 @@ def verificar_cupo_para(db: Session, empresa_id, cantidad: int) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, motivo)
 
 
+def _ya_se_aviso(suscripcion: Suscripcion) -> bool:
+    if suscripcion.producto == PRODUCTO_PUNTO_VENTA:
+        return suscripcion.alerta_cuota_mes == mes_actual(suscripcion)[0]
+    return suscripcion.alerta_cuota_enviada
+
+
+def umbral_alerta(suscripcion: Suscripcion) -> float:
+    return (
+        UMBRAL_ALERTA_CUOTA_PUNTO_VENTA if suscripcion.producto == PRODUCTO_PUNTO_VENTA else UMBRAL_ALERTA_CUOTA
+    )
+
+
 def revisar_alerta_cuota_por_empresa(
     db: Session, empresa_id, email_client: EmailClient | None = None
 ) -> None:
-    """Best-effort: revisa si la suscripcion activa de la empresa cruzo el
-    90% de su cupo y, si es la primera vez, avisa por correo. Se llama
-    desde los mismos puntos que notifican la aceptacion de un documento
+    """Best-effort: revisa si alguno de los planes de la empresa cruzo el
+    umbral de su cupo (90 % en Documentos, 80 % del mes en Punto de venta) y,
+    si es la primera vez, avisa por correo. Se llama desde los mismos puntos
+    que notifican la aceptacion de un documento
     (Factura/NotaCredito/NotaDebito/DocumentoSoporte/Nomina/eventos del
-    receptor) -- nunca debe
-    romper ese flujo."""
-    suscripcion = db.execute(
-        select(Suscripcion).where(Suscripcion.empresa_id == empresa_id, Suscripcion.estado == "activa")
-    ).scalar_one_or_none()
-    if suscripcion is None or suscripcion.alerta_cuota_enviada:
-        return
+    receptor) -- nunca debe romper ese flujo."""
+    for suscripcion in obtener_suscripciones_activas(db, empresa_id):
+        if not _ya_se_aviso(suscripcion):
+            _avisar_si_cruza_umbral(db, suscripcion, email_client)
 
+
+def _avisar_si_cruza_umbral(db: Session, suscripcion: Suscripcion, email_client: EmailClient | None) -> None:
     usados = contar_documentos_usados(db, suscripcion)
-    if usados < UMBRAL_ALERTA_CUOTA * suscripcion.max_documentos:
+    if usados < umbral_alerta(suscripcion) * suscripcion.max_documentos:
         return
 
-    empresa = db.get(Empresa, empresa_id)
+    empresa = db.get(Empresa, suscripcion.empresa_id)
     usuario = db.execute(
-        select(UsuarioEmpresa).where(UsuarioEmpresa.empresa_id == empresa_id)
+        select(UsuarioEmpresa).where(UsuarioEmpresa.empresa_id == suscripcion.empresa_id)
     ).scalars().first()
     destinatario = usuario.email if usuario else empresa.correo_electronico
     if not destinatario:
         return
 
-    subject, html = plantilla_alerta_cuota(empresa.razon_social, usados, suscripcion.max_documentos)
+    if suscripcion.producto == PRODUCTO_PUNTO_VENTA:
+        subject, html = plantilla_alerta_cuota_punto_venta(
+            empresa.razon_social, usados, suscripcion.max_documentos, mes_actual(suscripcion)[1]
+        )
+    else:
+        subject, html = plantilla_alerta_cuota(empresa.razon_social, usados, suscripcion.max_documentos)
     try:
         (email_client or EmailClient()).send(to=destinatario, subject=subject, html=html)
     except EmailSendError as exc:
-        # No se marca alerta_cuota_enviada -- se reintenta con el proximo
-        # documento aceptado en vez de perder el aviso para siempre.
+        # No se marca como avisada -- se reintenta con el proximo documento
+        # aceptado en vez de perder el aviso para siempre.
         logger.error("No se pudo enviar el aviso de cuota a %s: %s", destinatario, exc)
         return
 
-    suscripcion.alerta_cuota_enviada = True
+    if suscripcion.producto == PRODUCTO_PUNTO_VENTA:
+        suscripcion.alerta_cuota_mes = mes_actual(suscripcion)[0]
+    else:
+        suscripcion.alerta_cuota_enviada = True
     db.add(suscripcion)
     db.commit()
 

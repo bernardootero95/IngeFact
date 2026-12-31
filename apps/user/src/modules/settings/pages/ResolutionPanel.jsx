@@ -45,7 +45,23 @@ function diasParaVencer(fechaFin) {
   return Math.round((fin - hoy) / (1000 * 60 * 60 * 24));
 }
 
-export default function ResolutionPanel() {
+// De donde se lee y a donde se guarda: la de IngeFact o la de una caja.
+const RESOLUCION_EMPRESA = {
+  obtener: getResolucionDian,
+  guardar: guardarResolucionDian,
+  validar: validarResolucionDian,
+};
+
+const AVISO_EMPRESA =
+  "Aún no has configurado tu Resolución DIAN. Complétala con los datos que te entregó la DIAN para poder emitir facturas electrónicas.";
+
+/** `idBase` evita ids repetidos cuando hay varias resoluciones en la misma pantalla. */
+export default function ResolutionPanel({
+  origen = RESOLUCION_EMPRESA,
+  idBase = "",
+  avisoSinConfigurar = AVISO_EMPRESA,
+}) {
+  const campoId = (campo) => `${idBase}${campo}`;
   const [resolucion, setResolucion] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState({});
@@ -61,7 +77,7 @@ export default function ResolutionPanel() {
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await getResolucionDian();
+      const data = await origen.obtener();
       setResolucion(data);
       setFormData(formFromResolucion(data));
     } catch (error) {
@@ -74,7 +90,7 @@ export default function ResolutionPanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [origen]);
 
   useEffect(() => {
     fetchResolucion();
@@ -104,7 +120,7 @@ export default function ResolutionPanel() {
     setIsSaving(true);
     setSaveError(null);
     try {
-      const guardada = await guardarResolucionDian({
+      const guardada = await origen.guardar({
         numero_resolucion: formData.numero_resolucion.trim(),
         prefijo: formData.prefijo.trim(),
         rango_minimo: Number(formData.rango_minimo),
@@ -162,7 +178,7 @@ export default function ResolutionPanel() {
     setIsValidating(true);
     setSaveError(null);
     try {
-      const validada = await validarResolucionDian();
+      const validada = await origen.validar();
       setResolucion(validada);
     } catch (error) {
       setSaveError(error.message);
@@ -205,9 +221,7 @@ export default function ResolutionPanel() {
           {!resolucion && !loadError && (
             <div className="bg-neutralCustom-100/60 border border-neutralCustom-200 rounded-brand-lg p-4">
               <p className="text-sm text-neutralCustom-600">
-                Aún no has configurado tu Resolución DIAN. Complétala
-                con los datos que te entregó la DIAN para poder emitir
-                facturas electrónicas.
+                {avisoSinConfigurar}
               </p>
             </div>
           )}
@@ -284,12 +298,12 @@ export default function ResolutionPanel() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="numero_resolucion" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                  <label htmlFor={campoId("numero_resolucion")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                     Número de Resolución
                   </label>
                   <input
                     type="text"
-                    id="numero_resolucion"
+                    id={campoId("numero_resolucion")}
                     name="numero_resolucion"
                     value={formData.numero_resolucion}
                     onChange={handleChange}
@@ -298,19 +312,19 @@ export default function ResolutionPanel() {
                         ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                         : "focus:ring-2 focus:ring-brand-50"
                     }`}
-                    {...fieldA11y("numero_resolucion", errors.numero_resolucion)}
+                    {...fieldA11y(campoId("numero_resolucion"), errors.numero_resolucion)}
                   />
                   {errors.numero_resolucion && (
-                    <FieldError fieldId={"numero_resolucion"}>{errors.numero_resolucion}</FieldError>
+                    <FieldError fieldId={campoId("numero_resolucion")}>{errors.numero_resolucion}</FieldError>
                   )}
                 </div>
                 <div>
-                  <label htmlFor="prefijo" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                  <label htmlFor={campoId("prefijo")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                     Prefijo
                   </label>
                   <input
                     type="text"
-                    id="prefijo"
+                    id={campoId("prefijo")}
                     name="prefijo"
                     value={formData.prefijo}
                     onChange={handleChange}
@@ -319,23 +333,23 @@ export default function ResolutionPanel() {
                         ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                         : "focus:ring-2 focus:ring-brand-50"
                     }`}
-                    {...fieldA11y("prefijo", errors.prefijo)}
+                    {...fieldA11y(campoId("prefijo"), errors.prefijo)}
                   />
                   {errors.prefijo && (
-                    <FieldError fieldId={"prefijo"}>{errors.prefijo}</FieldError>
+                    <FieldError fieldId={campoId("prefijo")}>{errors.prefijo}</FieldError>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="rango_minimo" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                  <label htmlFor={campoId("rango_minimo")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                     Rango Mínimo
                   </label>
                   <input
                     type="number"
                     min="1"
-                    id="rango_minimo"
+                    id={campoId("rango_minimo")}
                     name="rango_minimo"
                     value={formData.rango_minimo}
                     onChange={handleChange}
@@ -344,20 +358,20 @@ export default function ResolutionPanel() {
                         ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                         : "focus:ring-2 focus:ring-brand-50"
                     }`}
-                    {...fieldA11y("rango_minimo", errors.rango_minimo)}
+                    {...fieldA11y(campoId("rango_minimo"), errors.rango_minimo)}
                   />
                   {errors.rango_minimo && (
-                    <FieldError fieldId={"rango_minimo"}>{errors.rango_minimo}</FieldError>
+                    <FieldError fieldId={campoId("rango_minimo")}>{errors.rango_minimo}</FieldError>
                   )}
                 </div>
                 <div>
-                  <label htmlFor="rango_maximo" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                  <label htmlFor={campoId("rango_maximo")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                     Rango Máximo
                   </label>
                   <input
                     type="number"
                     min="1"
-                    id="rango_maximo"
+                    id={campoId("rango_maximo")}
                     name="rango_maximo"
                     value={formData.rango_maximo}
                     onChange={handleChange}
@@ -366,22 +380,22 @@ export default function ResolutionPanel() {
                         ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                         : "focus:ring-2 focus:ring-brand-50"
                     }`}
-                    {...fieldA11y("rango_maximo", errors.rango_maximo)}
+                    {...fieldA11y(campoId("rango_maximo"), errors.rango_maximo)}
                   />
                   {errors.rango_maximo && (
-                    <FieldError fieldId={"rango_maximo"}>{errors.rango_maximo}</FieldError>
+                    <FieldError fieldId={campoId("rango_maximo")}>{errors.rango_maximo}</FieldError>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="fecha_inicio" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                  <label htmlFor={campoId("fecha_inicio")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                     Fecha Inicio
                   </label>
                   <input
                     type="date"
-                    id="fecha_inicio"
+                    id={campoId("fecha_inicio")}
                     name="fecha_inicio"
                     value={formData.fecha_inicio}
                     onChange={handleChange}
@@ -390,19 +404,19 @@ export default function ResolutionPanel() {
                         ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                         : "focus:ring-2 focus:ring-brand-50"
                     }`}
-                    {...fieldA11y("fecha_inicio", errors.fecha_inicio)}
+                    {...fieldA11y(campoId("fecha_inicio"), errors.fecha_inicio)}
                   />
                   {errors.fecha_inicio && (
-                    <FieldError fieldId={"fecha_inicio"}>{errors.fecha_inicio}</FieldError>
+                    <FieldError fieldId={campoId("fecha_inicio")}>{errors.fecha_inicio}</FieldError>
                   )}
                 </div>
                 <div>
-                  <label htmlFor="fecha_fin" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                  <label htmlFor={campoId("fecha_fin")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                     Fecha Fin
                   </label>
                   <input
                     type="date"
-                    id="fecha_fin"
+                    id={campoId("fecha_fin")}
                     name="fecha_fin"
                     value={formData.fecha_fin}
                     onChange={handleChange}
@@ -411,10 +425,10 @@ export default function ResolutionPanel() {
                         ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                         : "focus:ring-2 focus:ring-brand-50"
                     }`}
-                    {...fieldA11y("fecha_fin", errors.fecha_fin)}
+                    {...fieldA11y(campoId("fecha_fin"), errors.fecha_fin)}
                   />
                   {errors.fecha_fin ? (
-                    <FieldError fieldId={"fecha_fin"}>{errors.fecha_fin}</FieldError>
+                    <FieldError fieldId={campoId("fecha_fin")}>{errors.fecha_fin}</FieldError>
                   ) : (
                     resolucion &&
                     formData.fecha_fin === resolucion.fecha_fin && (
@@ -425,12 +439,12 @@ export default function ResolutionPanel() {
               </div>
 
               <div>
-                <label htmlFor="technical_key" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                <label htmlFor={campoId("technical_key")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                   Technical Key
                 </label>
                 <input
                   type="text"
-                  id="technical_key"
+                  id={campoId("technical_key")}
                   name="technical_key"
                   value={formData.technical_key}
                   onChange={handleChange}
@@ -439,21 +453,21 @@ export default function ResolutionPanel() {
                       ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                       : "focus:ring-2 focus:ring-brand-50"
                   }`}
-                  {...fieldA11y("technical_key", errors.technical_key)}
+                  {...fieldA11y(campoId("technical_key"), errors.technical_key)}
                 />
                 {errors.technical_key && (
-                  <FieldError fieldId={"technical_key"}>{errors.technical_key}</FieldError>
+                  <FieldError fieldId={campoId("technical_key")}>{errors.technical_key}</FieldError>
                 )}
               </div>
 
               <div>
-                <label htmlFor="consecutivo_actual" className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
+                <label htmlFor={campoId("consecutivo_actual")} className="block text-sm font-medium text-neutralCustom-800 mb-1.5">
                   Consecutivo Actual
                 </label>
                 <input
                   type="number"
                   min="1"
-                  id="consecutivo_actual"
+                  id={campoId("consecutivo_actual")}
                   name="consecutivo_actual"
                   value={formData.consecutivo_actual}
                   onChange={handleChange}
@@ -463,10 +477,10 @@ export default function ResolutionPanel() {
                       ? "border-fiscal-danger field-invalid focus:border-fiscal-danger"
                       : "focus:ring-2 focus:ring-brand-50"
                   }`}
-                  {...fieldA11y("consecutivo_actual", errors.consecutivo_actual)}
+                  {...fieldA11y(campoId("consecutivo_actual"), errors.consecutivo_actual)}
                 />
                 {errors.consecutivo_actual ? (
-                  <FieldError fieldId={"consecutivo_actual"}>{errors.consecutivo_actual}</FieldError>
+                  <FieldError fieldId={campoId("consecutivo_actual")}>{errors.consecutivo_actual}</FieldError>
                 ) : (
                   <p className="mt-1 text-sm text-neutralCustom-500">
                     Déjalo vacío para iniciar en el rango mínimo. Solo

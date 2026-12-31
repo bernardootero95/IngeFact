@@ -1,6 +1,6 @@
 import { useState, useEffect, useId } from "react";
 import { SearchableSelect, Button, PlusIcon, IconButton, TrashIcon, FieldError, fieldA11y } from "@ingefact/ui";
-import { calcularLinea } from "@ingefact/utils";
+import { calcularLinea, errorCantidad } from "@ingefact/utils";
 
 const formatCOP = (value) =>
   new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(value);
@@ -51,12 +51,12 @@ export default function SeccionLineas({
       setAddError("Selecciona un producto para agregarlo.");
       return;
     }
-    const cantidadNum = Number(cantidad);
-    if (!cantidad || Number.isNaN(cantidadNum) || cantidadNum <= 0) {
-      setAddError("La cantidad debe ser mayor a 0.");
+    const errorDeCantidad = errorCantidad(cantidad);
+    if (errorDeCantidad) {
+      setAddError(errorDeCantidad);
       return;
     }
-    onAddLinea(productoId, cantidadNum);
+    onAddLinea(productoId, Number(cantidad));
     setProductoId("");
     setCantidad("1");
     setAddError("");
@@ -97,7 +97,7 @@ export default function SeccionLineas({
             id={cantidadFieldId}
             type="number"
             min="0"
-            step="1"
+            step="any"
             value={cantidad}
             onChange={(e) => setCantidad(e.target.value)}
             className="field w-full text-right"
@@ -131,7 +131,7 @@ export default function SeccionLineas({
             </thead>
             <tbody className="divide-y divide-neutralCustom-100">
               {lineas.map((linea, index) => {
-                const cantidadInvalida = linea.cantidad !== "" && Number(linea.cantidad) <= 0;
+                const cantidadInvalida = linea.cantidad !== "" && Boolean(errorCantidad(linea.cantidad));
                 const precioInvalido = linea.precio_unitario !== "" && Number(linea.precio_unitario) <= 0;
                 const {
                   subtotal: subtotalLinea,
@@ -167,7 +167,7 @@ export default function SeccionLineas({
                       <input
                         type="number"
                         min="0"
-                        step="1"
+                        step="any"
                         value={linea.cantidad}
                         aria-label={`Cantidad de ${linea.producto?.nombre ?? "la línea"}`}
                         onChange={(e) => onLineaCantidadChange(index, e.target.value)}

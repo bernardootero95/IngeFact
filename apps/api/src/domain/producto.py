@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 TIPOS_VALIDOS = ("bien", "servicio")
 
@@ -8,6 +8,7 @@ TIPOS_VALIDOS = ("bien", "servicio")
 class ProductoRequestBase(BaseModel):
     tipo: str = "bien"
     codigo: str
+    codigo_barras: str | None = Field(default=None, max_length=50)
     nombre: str
     descripcion: str | None = None
     precio: float
@@ -47,7 +48,7 @@ class ProductoRequestBase(BaseModel):
             raise ValueError("La unidad de medida es obligatoria.")
         return v
 
-    @field_validator("descripcion", "tributo")
+    @field_validator("codigo_barras", "descripcion", "tributo")
     @classmethod
     def normalizar_opcional(cls, v: str | None) -> str | None:
         if v is None:
@@ -95,6 +96,7 @@ class ProductoResponse(BaseModel):
     id: str
     tipo: str
     codigo: str
+    codigo_barras: str | None
     nombre: str
     descripcion: str | None
     precio: float
@@ -111,6 +113,7 @@ class ProductoResponse(BaseModel):
             id=str(producto.id),
             tipo=producto.tipo,
             codigo=producto.codigo,
+            codigo_barras=producto.codigo_barras,
             nombre=producto.nombre,
             descripcion=producto.descripcion,
             precio=float(producto.precio),

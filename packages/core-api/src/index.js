@@ -202,3 +202,13 @@ export {
   obtenerPdfCotizacion,
   enviarCotizacionPorCorreo,
 } from "./services/cotizaciones.js";
+export {
+  listPlanesPuntoVenta,
+  guardarPlanPuntoVenta,
+  listBolsasPuntoVenta,
+  guardarBolsaPuntoVenta,
+  cambiarPlanPuntoVentaEmpresa,
+  venderBolsaEmpresa,
+  listHistorialEmpresa,
+} from "./services/adminPuntoVenta.js";
+export { listCajas, getResolucionCaja, guardarResolucionCaja, validarResolucionCaja } from "./services/cajas.js";

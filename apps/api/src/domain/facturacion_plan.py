@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
+from src.domain.producto_suscripcion import PRODUCTO_DOCUMENTOS, PRODUCTO_PUNTO_VENTA
+
 # Producto con el que la empresa facturadora vende los paquetes (se crea o
 # actualiza solo en su catalogo, ver FacturacionPlanService).
 CODIGO_PRODUCTO_PAQUETE = "PAQ-INGEFACT"
@@ -17,11 +19,18 @@ ESTADO_ANULADA = "anulada"
 ESTADO_SIN_FACTURA = "sin_factura"
 
 
-def descripcion_paquete(max_documentos: int) -> str:
-    """Concepto de la linea en la factura del paquete, p. ej.
-    "Servicio de software en la nube INGEFACT - 1.200 Documentos"."""
-    cantidad = f"{max_documentos:,}".replace(",", ".")
-    return f"{NOMBRE_PRODUCTO_PAQUETE} - {cantidad} Documentos"
+def descripcion_paquete(venta) -> str:
+    """Concepto de la linea en la factura de la venta, p. ej.
+    "Servicio de software en la nube INGEFACT - 1.200 Documentos" o
+    "... - Punto de venta Pequeña (600 documentos al mes)"."""
+    cantidad = f"{venta.max_documentos:,}".replace(",", ".")
+    if venta.producto != PRODUCTO_PUNTO_VENTA:
+        concepto = f"{cantidad} Documentos"
+    elif venta.es_bolsa:
+        concepto = f"Bolsa de {cantidad} documentos para Punto de venta"
+    else:
+        concepto = f"Punto de venta {venta.nombre} ({cantidad} documentos al mes)"
+    return f"{NOMBRE_PRODUCTO_PAQUETE} - {concepto}"
 
 
 def estado_factura_venta(factura_estado: str | None, factura_error: str | None) -> str:
@@ -46,6 +55,9 @@ class FacturaVentaResponse(BaseModel):
 
 class VentaPaqueteResponse(BaseModel):
     id: str
+    producto: str = PRODUCTO_DOCUMENTOS
+    es_bolsa: bool = False
+    nombre: str | None = None
     max_documentos: int
     precio: float
     fecha_inicio: date
@@ -60,6 +72,9 @@ class VentaPaqueteResponse(BaseModel):
             error = factura.razon_rechazo or "La DIAN rechazó la factura."
         return VentaPaqueteResponse(
             id=str(venta.id),
+            producto=venta.producto,
+            es_bolsa=venta.es_bolsa,
+            nombre=venta.nombre,
             max_documentos=venta.max_documentos,
             precio=float(venta.precio),
             fecha_inicio=venta.fecha_inicio,

@@ -8,7 +8,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from src.application.suscripcion_service import contar_documentos_usados
+from src.application.historial_empresa_service import (
+    EMPRESA_REACTIVADA,
+    EMPRESA_SUSPENDIDA,
+    PLAN_AMPLIADO,
+    PLAN_CORREGIDO,
+    PLAN_NUEVO,
+    PLAN_RENOVADO,
+    HistorialEmpresaService,
+    foto_del_plan,
+)
+from src.application.punto_venta_admin_service import respuesta_punto_venta
+from src.application.suscripcion_service import contar_documentos_usados, obtener_suscripcion_activa
 from src.application.usuario_tenant import enviar_invitacion_tenant, nuevo_usuario_tenant
 from src.core.alegra_client import AlegraApiError, AlegraClient, AlegraTransientError
 from src.core.alegra_errors import map_alegra_error
@@ -28,8 +39,10 @@ from src.domain.empresa import (
     CambiarPlanRequest,
     EmpresaDetailResponse,
     TipoCambioPlan,
+    suscripcion_activa_de,
 )
-from src.core.dependencies import ESTADO_EMPRESA_SUSPENDIDA
+from src.domain.producto_suscripcion import PRODUCTO_DOCUMENTOS, PRODUCTO_PUNTO_VENTA
+from src.core.dependencies import ESTADO_EMPRESA_SUSPENDIDA, CurrentAdmin
 from src.infrastructure.db.models import Empresa, RefreshToken, Suscripcion, UsuarioEmpresa, VentaPaquete
 
 logger = logging.getLogger(__name__)
@@ -87,11 +100,15 @@ class EmpresaAdminService:
         conteo real de documentos usados (requiere DB, por eso no vive en el
         modulo de dominio) -- usado por todas las rutas admin/tenant que
         exponen el detalle de una empresa."""
-        activa = next((s for s in empresa.suscripciones if s.estado == "activa"), None)
+        activa = suscripcion_activa_de(empresa, PRODUCTO_DOCUMENTOS)
+        punto_venta = suscripcion_activa_de(empresa, PRODUCTO_PUNTO_VENTA)
         documentos_usados = contar_documentos_usados(self.db, activa) if activa else None
         usuario = empresa.usuarios[0] if empresa.usuarios else None
         return EmpresaDetailResponse.from_empresa(
-            empresa, documentos_usados=documentos_usados, usuario_nombre=usuario.nombre if usuario else None
+            empresa,
+            documentos_usados=documentos_usados,
+            usuario_nombre=usuario.nombre if usuario else None,
+            punto_venta=respuesta_punto_venta(self.db, punto_venta) if punto_venta else None,
         )
 
     def listar(
@@ -127,7 +144,9 @@ class EmpresaAdminService:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Empresa no encontrada.")
         return empresa
 
-    def actualizar(self, empresa_id: uuid.UUID, data: ActualizarEmpresaRequest) -> Empresa:
+    def actualizar(
+        self, empresa_id: uuid.UUID, data: ActualizarEmpresaRequest, admin: CurrentAdmin | None = None
+    ) -> Empresa:
         """Alegra va primero: si rechaza el cambio no se guarda nada, asi
         IngeFact y Alegra no quedan con datos distintos.
 
@@ -160,7 +179,12 @@ class EmpresaAdminService:
         empresa.telefono = data.telefono
         empresa.notificacion_correo = data.notificacion_correo
         se_suspende = data.estado == ESTADO_EMPRESA_SUSPENDIDA and empresa.estado != ESTADO_EMPRESA_SUSPENDIDA
+        se_reactiva = empresa.estado == ESTADO_EMPRESA_SUSPENDIDA and data.estado != ESTADO_EMPRESA_SUSPENDIDA
         empresa.estado = data.estado
+        if se_suspende or se_reactiva:
+            HistorialEmpresaService(self.db).registrar(
+                empresa.id, EMPRESA_SUSPENDIDA if se_suspende else EMPRESA_REACTIVADA, admin=admin
+            )
         if se_suspende and usuarios:
             # Suspender corta las sesiones abiertas de sus usuarios, no solo los
             # logins nuevos (get_current_tenant ya rechaza sus access tokens).
@@ -282,19 +306,18 @@ class EmpresaAdminService:
         return self.registrar_plan(empresa_id, data)[0]
 
     def registrar_plan(
-        self, empresa_id: uuid.UUID, data: CambiarPlanRequest
+        self, empresa_id: uuid.UUID, data: CambiarPlanRequest, admin: CurrentAdmin | None = None
     ) -> tuple[Suscripcion, VentaPaquete | None]:
-        """Upsert de la suscripcion activa de la empresa -- misma regla que
+        """Upsert del paquete de Documentos de la empresa -- misma regla que
         usaba create-tenant: actualiza la que ya esta 'activa' si existe, si
         no crea una nueva. Devuelve ademas la venta registrada (None si el
         cambio no es una venta), para poder facturarla."""
         empresa = self.obtener(empresa_id)
 
-        activa = self.db.execute(
-            select(Suscripcion).where(Suscripcion.empresa_id == empresa.id, Suscripcion.estado == "activa")
-        ).scalar_one_or_none()
+        activa = obtener_suscripcion_activa(self.db, empresa.id)
 
         es_venta = _es_venta(activa, data)
+        antes = foto_del_plan(activa) if activa else None
         if activa is None:
             activa = Suscripcion(empresa_id=empresa.id, estado="activa")
         elif data.tipo is TipoCambioPlan.RENOVACION:
@@ -321,11 +344,32 @@ class EmpresaAdminService:
                 fecha_fin=data.fecha_fin,
             )
             self.db.add(venta)
+        despues = foto_del_plan(activa)
+        if venta is not None or despues != antes:
+            HistorialEmpresaService(self.db).registrar(
+                empresa.id,
+                _accion_historial(antes, data.tipo, es_venta),
+                {
+                    "producto": PRODUCTO_DOCUMENTOS,
+                    **despues,
+                    "antes": antes,
+                    "precio": float(venta.precio) if venta is not None else None,
+                },
+                admin,
+            )
         self.db.commit()
         self.db.refresh(activa)
         if venta is not None:
             self.db.refresh(venta)
         return activa, venta
+
+
+def _accion_historial(antes: dict | None, tipo: TipoCambioPlan | None, es_venta: bool) -> str:
+    if antes is None:
+        return PLAN_NUEVO
+    if tipo is TipoCambioPlan.AMPLIACION:
+        return PLAN_AMPLIADO
+    return PLAN_RENOVADO if es_venta else PLAN_CORREGIDO
 
 
 def _es_venta(activa: Suscripcion | None, data: CambiarPlanRequest) -> bool:

@@ -25,7 +25,13 @@ class ProductoService:
         )
         if search:
             texto = f"%{search.strip()}%"
-            query = query.where(or_(Producto.nombre.ilike(texto), Producto.codigo.ilike(texto)))
+            query = query.where(
+                or_(
+                    Producto.nombre.ilike(texto),
+                    Producto.codigo.ilike(texto),
+                    Producto.codigo_barras.ilike(texto),
+                )
+            )
         return list(self.db.execute(query).scalars().all())
 
     def contar(self, empresa_id: uuid.UUID) -> int:
@@ -54,8 +60,27 @@ class ProductoService:
         if self.db.execute(query).scalar_one_or_none() is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un producto con ese codigo interno.")
 
+    def _validar_codigo_barras_unico(
+        self, empresa_id: uuid.UUID, codigo_barras: str | None, excluir_id: uuid.UUID | None = None
+    ) -> None:
+        if codigo_barras is None:
+            return
+        query = select(Producto).where(
+            Producto.empresa_id == empresa_id,
+            Producto.codigo_barras == codigo_barras,
+            Producto.eliminado.is_(None),
+        )
+        if excluir_id is not None:
+            query = query.where(Producto.id != excluir_id)
+        repetido = self.db.execute(query).scalar_one_or_none()
+        if repetido is not None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, f"Ese código de barras ya lo tiene el producto «{repetido.nombre}»."
+            )
+
     def crear(self, empresa_id: uuid.UUID, data: CrearProductoRequest) -> Producto:
         self._validar_codigo_unico(empresa_id, data.codigo)
+        self._validar_codigo_barras_unico(empresa_id, data.codigo_barras)
 
         producto = Producto(empresa_id=empresa_id, **data.model_dump())
         self.db.add(producto)
@@ -66,8 +91,13 @@ class ProductoService:
     def actualizar(self, empresa_id: uuid.UUID, producto_id: uuid.UUID, data: ActualizarProductoRequest) -> Producto:
         producto = self.obtener(empresa_id, producto_id)
         self._validar_codigo_unico(empresa_id, data.codigo, excluir_id=producto_id)
+        self._validar_codigo_barras_unico(empresa_id, data.codigo_barras, excluir_id=producto_id)
 
-        for campo, valor in data.model_dump().items():
+        # Un cliente que no conoce el campo (la API externa) no lo borra al editar.
+        campos = data.model_dump()
+        if "codigo_barras" not in data.model_fields_set:
+            campos.pop("codigo_barras")
+        for campo, valor in campos.items():
             setattr(producto, campo, valor)
 
         self.db.add(producto)

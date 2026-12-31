@@ -8,6 +8,7 @@ import {
   listPublicReferenceTable,
   obtenerFirmaDigitalDocumentoSoporte,
 } from "@ingefact/core-api";
+import { formatearCantidad } from "@ingefact/utils";
 import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
 import { LogoDocumento, NombreEmisor } from "../../../components/EncabezadoEmisor";
 import { Button, ArrowLeftIcon } from "@ingefact/ui";
@@ -249,7 +250,7 @@ export default function SupportDocumentRepresentationPage() {
                 <tr key={linea.id}>
                   <td className={celda}>{linea.codigo || "-"}</td>
                   <td className={celda}>{linea.descripcion}</td>
-                  <td className={`${celda} text-right`}>{linea.cantidad}</td>
+                  <td className={`${celda} text-right`}>{formatearCantidad(linea.cantidad)}</td>
                   <td className={`${celda} text-right`}>{formatCOP(linea.precio_unitario)}</td>
                   {tieneImpuestos && <td className={`${celda} text-right`}>{formatCOP(linea.subtotal_linea)}</td>}
                   {tieneImpuestos && <td className={`${celda} text-right`}>{formatCOP(linea.impuesto_linea)}</td>}

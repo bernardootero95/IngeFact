@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
-import { facturarVentaEmpresa, listVentasEmpresa } from "@ingefact/core-api";
-import { Button, RefreshIcon, Skeleton } from "@ingefact/ui";
+import { useState } from "react";
+import { facturarVentaEmpresa } from "@ingefact/core-api";
+import { Button, RefreshIcon } from "@ingefact/ui";
 import { ESTADO_FACTURA } from "../facturaPlan";
+import { NOMBRE_PRODUCTO, PUNTO_VENTA } from "../cambioPlan";
 import { formatoFecha } from "../companyRows";
 
 const formatCOP = (valor) =>
   new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(valor);
+
+function descripcion(venta) {
+  const documentos = `${venta.max_documentos.toLocaleString("es-CO")} documentos`;
+  if (venta.es_bolsa) return venta.nombre ?? `Bolsa de ${documentos}`;
+  if (venta.producto !== PUNTO_VENTA) return documentos;
+  return `${venta.nombre ? `Plan ${venta.nombre} · ` : ""}${documentos} al mes`;
+}
 
 const SE_PUEDE_REINTENTAR = ["error", "sin_factura"];
 
@@ -14,33 +22,14 @@ const SE_PUEDE_REINTENTAR = ["error", "sin_factura"];
  * electronica automatica. Si una no salio, permite reintentarla (la API no
  * emite otra si ya salio).
  */
-export default function VentasPlanPanel({ empresaId, onMensaje }) {
-  const [ventas, setVentas] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+export default function VentasPlanPanel({ empresaId, ventas, onActualizada, onMensaje }) {
   const [reintentando, setReintentando] = useState(null);
-
-  const cargar = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setVentas(await listVentasEmpresa(empresaId));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [empresaId]);
-
-  useEffect(() => {
-    cargar();
-  }, [cargar]);
 
   const reintentar = async (venta) => {
     setReintentando(venta.id);
     try {
       const actualizada = await facturarVentaEmpresa(empresaId, venta.id);
-      setVentas((prev) => prev.map((v) => (v.id === actualizada.id ? actualizada : v)));
+      onActualizada(actualizada);
       const { estado, numero, error: motivo } = actualizada.factura;
       onMensaje?.(
         estado === "error"
@@ -63,13 +52,7 @@ export default function VentasPlanPanel({ empresaId, onMensaje }) {
         <p className="text-xs text-neutralCustom-500">Cada paquete nuevo se factura automáticamente de contado.</p>
       </div>
 
-      {loading ? (
-        <Skeleton className="h-16 w-full" />
-      ) : error ? (
-        <p role="alert" className="text-sm text-fiscal-danger">
-          No se pudieron cargar las ventas: {error}
-        </p>
-      ) : ventas.length === 0 ? (
+      {ventas.length === 0 ? (
         <p className="text-sm text-neutralCustom-500">Aún no hay paquetes vendidos a esta empresa.</p>
       ) : (
         <ul className="divide-y divide-neutralCustom-100 rounded-brand-md border border-neutralCustom-100">
@@ -79,10 +62,13 @@ export default function VentasPlanPanel({ empresaId, onMensaje }) {
               <li key={venta.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-neutralCustom-800">
-                    {venta.max_documentos.toLocaleString("es-CO")} documentos · {formatCOP(venta.precio)}
+                    {descripcion(venta)} · {formatCOP(venta.precio)}
                   </p>
                   <p className="text-xs text-neutralCustom-500 tabular-nums">
-                    Vigencia {formatoFecha(venta.fecha_inicio)} – {formatoFecha(venta.fecha_fin)}
+                    {NOMBRE_PRODUCTO[venta.producto]} ·{" "}
+                    {venta.es_bolsa
+                      ? `Vendida el ${formatoFecha(venta.fecha_inicio)}`
+                      : `Vigencia ${formatoFecha(venta.fecha_inicio)} – ${formatoFecha(venta.fecha_fin)}`}
                   </p>
                   {venta.factura.estado === "error" && venta.factura.error && (
                     <p className="mt-1 text-xs text-fiscal-danger">{venta.factura.error}</p>

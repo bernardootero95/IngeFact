@@ -1,24 +1,19 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   getEmpresa,
   listReferenceTable,
   crearEmpresa,
   actualizarEmpresa,
-  cambiarPlanEmpresa,
   listApiKeys,
   crearApiKey,
   revocarApiKey,
 } from "@ingefact/core-api";
 import { isValidEmail, calculateNitDV } from "@ingefact/utils";
 import { ToastAlert, Button, FormSkeleton, ConfirmPopover, FieldError, fieldA11y } from "@ingefact/ui";
-import CambioPlanSelector from "../components/CambioPlanSelector";
-import VentasPlanPanel from "../components/VentasPlanPanel";
-import { AMPLIACION, IGUAL, camposAlElegir, errorAmpliacion, esEditable, planPayload } from "../cambioPlan";
-import { mensajeFacturaPlan } from "../facturaPlan";
+import PaquetesPanel from "../components/PaquetesPanel";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
-import { calcularPrecio } from "../../pricing/pricingCalculator";
 
 // Correo que el sync con Alegra pone a las empresas sin correo allá: no es de
 // nadie, así que no sirve como usuario de acceso.
@@ -40,10 +35,6 @@ const emptyForm = {
   notificacionCorreo: true,
   tipoOrganizacion: "",
   estadoEmpresa: "activo",
-  maxDocumentos: "",
-  precioPaquete: "",
-  fechaInicio: "",
-  fechaFin: "",
 };
 
 const CAMPOS_TAB_EMPRESA = [
@@ -55,21 +46,19 @@ const CAMPOS_TAB_EMPRESA = [
   "regimen",
   "tipoOrganizacion",
 ];
-const CAMPOS_TAB_SUSCRIPCION = [
-  "correoElectronico",
-  "nombreUsuario",
-  "maxDocumentos",
-  "precioPaquete",
-  "fechaInicio",
-  "fechaFin",
-];
+const CAMPOS_TAB_ACCESOS = ["correoElectronico", "nombreUsuario"];
 
 export default function CompanyFormPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEditing = Boolean(id);
 
-  const [activeTab, setActiveTab] = useState("empresa");
+  const location = useLocation();
+  // La pestaña va en la dirección: al vender un paquete se vuelve a ella.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const pedida = searchParams.get("tab");
+  const activeTab = pedida === "accesos" || (isEditing && ["paquetes", "apiKeys"].includes(pedida)) ? pedida : "empresa";
+  const setActiveTab = (tab) => setSearchParams({ tab }, { replace: true });
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
   // Correo con el que cargó la empresa: para avisar, al editarlo, que
@@ -79,9 +68,8 @@ export default function CompanyFormPage() {
   // al guardar se les crea y se les envía la clave temporal.
   const [tieneUsuario, setTieneUsuario] = useState(true);
   const creaUsuario = !isEditing || !tieneUsuario;
-  // Paquete guardado (null si aún no tiene) y qué se va a hacer con él.
-  const [planActual, setPlanActual] = useState(null);
-  const [cambioPlan, setCambioPlan] = useState(null);
+  const [nombreGuardado, setNombreGuardado] = useState("");
+  const [paquetes, setPaquetes] = useState({ documentos: null, puntoVenta: null });
 
   const [catalogs, setCatalogs] = useState({
     departments: [],
@@ -102,6 +90,13 @@ export default function CompanyFormPage() {
   const [isGeneratingKey, setIsGeneratingKey] = useState(false);
   const [generatedKey, setGeneratedKey] = useState(null);
   const [toast, setToast] = useState({ message: null, type: "success" });
+
+  useEffect(() => {
+    if (location.state?.successMessage) {
+      setToast({ message: location.state.successMessage, type: location.state.toastType || "success" });
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, location.search, navigate]);
 
   const cargarDatos = useCallback(async () => {
     setLoading(true);
@@ -139,22 +134,12 @@ export default function CompanyFormPage() {
           notificacionCorreo: empresa.notificacion_correo ?? true,
           tipoOrganizacion: empresa.tipo_organizacion || "",
           estadoEmpresa: empresa.estado || "activo",
-          maxDocumentos: empresa.suscripcion?.max_documentos || "",
-          precioPaquete: "",
-          fechaInicio: empresa.suscripcion?.fecha_inicio || "",
-          fechaFin: empresa.suscripcion?.fecha_fin || "",
           nombreUsuario: empresa.usuario_nombre || "",
         });
         setCorreoOriginal(empresa.correo_electronico || "");
         setTieneUsuario(Boolean(empresa.usuario_nombre));
-        if (empresa.suscripcion) {
-          setPlanActual({
-            maxDocumentos: empresa.suscripcion.max_documentos,
-            fechaInicio: empresa.suscripcion.fecha_inicio,
-            fechaFin: empresa.suscripcion.fecha_fin,
-          });
-          setCambioPlan(IGUAL);
-        }
+        setNombreGuardado(empresa.razon_social);
+        setPaquetes({ documentos: empresa.suscripcion, puntoVenta: empresa.punto_venta });
       }
     } catch (error) {
       setLoadError(error.message);
@@ -259,26 +244,9 @@ export default function CompanyFormPage() {
       case "tipoOrganizacion":
         if (!value) errorMsg = "Seleccione el tipo de organización.";
         break;
-      case "maxDocumentos":
-        if (!value) errorMsg = "Obligatorio.";
-        else if (isNaN(value) || Number(value) <= 0) errorMsg = "Debe ser mayor a 0.";
-        break;
-      case "precioPaquete":
-        if (value !== "" && (isNaN(value) || Number(value) < 0)) errorMsg = "Debe ser un valor positivo.";
-        break;
-      case "fechaInicio":
-        if (!value) errorMsg = "Obligatoria.";
-        break;
-      case "fechaFin":
-        if (!value) errorMsg = "Obligatoria.";
-        else if (form.fechaInicio && new Date(value) <= new Date(form.fechaInicio)) {
-          errorMsg = "Debe ser posterior al inicio.";
-        }
-        break;
       default:
         break;
     }
-    if (!errorMsg && cambioPlan === AMPLIACION) errorMsg = errorAmpliacion(field, value, planActual);
     setErrors((prev) => ({ ...prev, [field]: errorMsg }));
     return errorMsg;
   };
@@ -287,12 +255,6 @@ export default function CompanyFormPage() {
     const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     setForm((prev) => ({ ...prev, [field]: value }));
     if (e.target.type !== "checkbox") validateField(field, value);
-  };
-
-  const handleCambioPlan = (cambio) => {
-    setCambioPlan(cambio);
-    setForm((prev) => ({ ...prev, ...camposAlElegir(cambio, planActual) }));
-    setErrors((prev) => ({ ...prev, maxDocumentos: "", precioPaquete: "", fechaInicio: "", fechaFin: "" }));
   };
 
   const handleNitChange = (e) => {
@@ -314,9 +276,9 @@ export default function CompanyFormPage() {
   const checkAllErrors = () => {
     const conError = (fields) => fields.map((field) => validateField(field, form[field])).some(Boolean);
     const empresa = conError(CAMPOS_TAB_EMPRESA);
-    const suscripcion = conError(CAMPOS_TAB_SUSCRIPCION);
+    const accesos = conError(CAMPOS_TAB_ACCESOS);
     if (empresa) return "empresa";
-    return suscripcion ? "suscripcion" : null;
+    return accesos ? "accesos" : null;
   };
 
   const handleSubmit = async (e) => {
@@ -325,7 +287,7 @@ export default function CompanyFormPage() {
     if (tabConError) {
       setActiveTab(tabConError);
       setSaveError(
-        `Corrige los campos marcados en «${tabConError === "empresa" ? "Datos de la Empresa" : "Suscripción y Accesos"}» antes de guardar.`,
+        `Corrige los campos marcados en «${tabConError === "empresa" ? "Datos de la empresa" : "Accesos"}» antes de guardar.`,
       );
       return;
     }
@@ -372,22 +334,30 @@ export default function CompanyFormPage() {
         empresaId = creada.id;
       }
 
-      const cuerpoPlan = planPayload(cambioPlan, form);
-      const plan = cuerpoPlan && (await cambiarPlanEmpresa(empresaId, cuerpoPlan));
       const correoAcceso = form.correoElectronico.trim();
-      const base = !isEditing
-        ? `Empresa creada. Se enviaron las credenciales de acceso a ${correoAcceso}.`
-        : creaUsuario
-          ? `Cambios guardados. Se creó el usuario y se enviaron las credenciales de acceso a ${correoAcceso}.`
-          : "Cambios guardados.";
-      const { message, type } = mensajeFacturaPlan(plan?.factura, base);
-      navigate("/admin/companies", { state: { successMessage: message, toastType: type } });
+      if (!isEditing) {
+        // El siguiente paso de una empresa nueva es venderle un paquete.
+        navigate(`/admin/companies/${empresaId}/edit?tab=paquetes`, {
+          replace: true,
+          state: {
+            successMessage: `Empresa creada. Se enviaron las credenciales de acceso a ${correoAcceso}. Ahora véndele un paquete.`,
+          },
+        });
+        return;
+      }
+      const successMessage = creaUsuario
+        ? `Cambios guardados. Se creó el usuario y se enviaron las credenciales de acceso a ${correoAcceso}.`
+        : "Cambios guardados.";
+      navigate("/admin/companies", { state: { successMessage } });
     } catch (err) {
       setSaveError(err.message);
     } finally {
       setIsSaving(false);
     }
   };
+
+  // Paquetes y API Keys guardan cada acción por su cuenta.
+  const seEditaConFormulario = ["empresa", "accesos"].includes(activeTab);
 
   const filteredMunicipalities = catalogs.municipalities.filter((m) => m.department_code === form.departamento);
 
@@ -399,14 +369,7 @@ export default function CompanyFormPage() {
       errors.regimen ||
       errors.tipoOrganizacion,
   );
-  const suscripcionTabHasErrors = Boolean(
-    errors.maxDocumentos ||
-      errors.precioPaquete ||
-      errors.fechaInicio ||
-      errors.fechaFin ||
-      errors.correoElectronico ||
-      errors.nombreUsuario,
-  );
+  const accesosTabHasErrors = Boolean(errors.correoElectronico || errors.nombreUsuario);
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-neutralCustom-50 font-sans">
@@ -416,22 +379,22 @@ export default function CompanyFormPage() {
         <header className="min-h-16 py-2 md:py-0 md:h-16 bg-white border-b border-neutralCustom-100 flex items-center justify-between gap-3 px-4 md:px-8 shrink-0">
           <div>
             <h2 className="text-lg font-medium text-neutralCustom-800">
-              {isEditing ? "Gestionar empresa" : "Nueva empresa"}
+              {isEditing ? nombreGuardado || "Gestionar empresa" : "Nueva empresa"}
             </h2>
             <p className="hidden sm:block text-xs text-neutralCustom-500">
-              {isEditing ? "Actualiza los datos y el plan de documentos de la empresa." : "Registra la empresa, su usuario de acceso y su plan de documentos."}
+              {isEditing ? "Datos, accesos y paquetes de la empresa." : "Registra la empresa y su usuario; después le vendes su paquete."}
             </p>
           </div>
           <Button
             onClick={() => navigate("/admin/companies")}
             variant="ghost"
           >
-            Cancelar
+            {seEditaConFormulario ? "Cancelar" : "Volver"}
           </Button>
         </header>
 
         <div className="p-4 md:p-8 flex-1 overflow-y-auto">
-          <div className="max-w-3xl">
+          <div className={activeTab === "paquetes" ? "max-w-5xl" : "max-w-3xl"}>
             {loading ? (
               <FormSkeleton label="Cargando..." />
             ) : loadError ? (
@@ -440,44 +403,36 @@ export default function CompanyFormPage() {
               </div>
             ) : (
               <div className="bg-white border border-neutralCustom-100 rounded-brand-lg shadow-sm flex flex-col">
-                <div className="flex border-b border-neutralCustom-100 px-6 shrink-0 bg-neutralCustom-50 rounded-t-brand-lg">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("empresa")}
-                    className={`py-3 px-4 text-sm font-medium border-b-2 transition-colors ${
-                      activeTab === "empresa"
-                        ? "border-brand-600 text-brand-600"
-                        : "border-transparent text-neutralCustom-500 hover:text-neutralCustom-700"
-                    }`}
-                  >
-                    1. Datos de la Empresa
-                    {empresaTabHasErrors && <span className="ml-2 inline-block w-2 h-2 rounded-full bg-fiscal-danger" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("suscripcion")}
-                    className={`py-3 px-4 text-sm font-medium border-b-2 transition-colors flex items-center ${
-                      activeTab === "suscripcion"
-                        ? "border-brand-600 text-brand-600"
-                        : "border-transparent text-neutralCustom-500 hover:text-neutralCustom-700"
-                    }`}
-                  >
-                    2. Suscripción y Accesos
-                    {suscripcionTabHasErrors && <span className="ml-2 w-2 h-2 rounded-full bg-fiscal-danger" />}
-                  </button>
-                  {isEditing && (
+                <div className="flex overflow-x-auto border-b border-neutralCustom-100 px-2 sm:px-6 shrink-0 bg-neutralCustom-50 rounded-t-brand-lg">
+                  {[
+                    { id: "empresa", nombre: "Datos de la empresa", conError: empresaTabHasErrors },
+                    { id: "accesos", nombre: "Accesos", conError: accesosTabHasErrors },
+                    ...(isEditing
+                      ? [
+                          { id: "paquetes", nombre: "Paquetes" },
+                          { id: "apiKeys", nombre: "API Keys" },
+                        ]
+                      : []),
+                  ].map(({ id: tab, nombre, conError }, i) => (
                     <button
+                      key={tab}
                       type="button"
-                      onClick={() => setActiveTab("apiKeys")}
-                      className={`py-3 px-4 text-sm font-medium border-b-2 transition-colors ${
-                        activeTab === "apiKeys"
+                      aria-current={activeTab === tab ? "true" : undefined}
+                      onClick={() => setActiveTab(tab)}
+                      className={`shrink-0 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+                        activeTab === tab
                           ? "border-brand-600 text-brand-600"
                           : "border-transparent text-neutralCustom-500 hover:text-neutralCustom-700"
                       }`}
                     >
-                      3. API Keys
+                      {i + 1}. {nombre}
+                      {conError && (
+                        <span className="ml-2 inline-block h-2 w-2 rounded-full bg-fiscal-danger">
+                          <span className="sr-only">con errores</span>
+                        </span>
+                      )}
                     </button>
-                  )}
+                  ))}
                 </div>
 
                 <div className="p-6">
@@ -685,7 +640,7 @@ export default function CompanyFormPage() {
                       </div>
                     </div>
 
-                    <div className={activeTab === "suscripcion" ? "block" : "hidden"}>
+                    <div className={activeTab === "accesos" ? "block" : "hidden"}>
                       <div className="bg-brand-50/30 border border-brand-100 rounded-brand-md p-4 mb-6">
                         <h4 className="text-sm font-bold text-brand-800 mb-2">Usuario administrador de la empresa</h4>
                         <p className="text-xs text-brand-600 mb-4">
@@ -765,97 +720,6 @@ export default function CompanyFormPage() {
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div className="col-span-1 md:col-span-2 border-b border-neutralCustom-100 pb-2">
-                          <h4 className="text-sm font-bold text-neutralCustom-800">Plan de documentos</h4>
-                          <p className="text-xs text-neutralCustom-500 mt-0.5">
-                            Al vender un paquete se emite automáticamente su factura electrónica de contado al correo de
-                            la empresa.
-                          </p>
-                        </div>
-
-                        {planActual && (
-                          <CambioPlanSelector valor={cambioPlan} onChange={handleCambioPlan} disabled={isSaving} />
-                        )}
-
-                        <div>
-                          <label htmlFor="cf-max-docs" className="block text-sm font-medium text-neutralCustom-700 mb-1">
-                            Máx. Documentos a Emitir *
-                          </label>
-                          <input
-                            id="cf-max-docs"
-                            disabled={!esEditable(cambioPlan, "maxDocumentos")}
-                            type="number"
-                            min="1"
-                            value={form.maxDocumentos}
-                            onChange={handleChange("maxDocumentos")}
-                            className={`field w-full ${errors.maxDocumentos ? "border-fiscal-danger field-invalid" : ""}`}
-                            placeholder="Ej: 1200"
-                            {...fieldA11y("cf-max-docs", errors.maxDocumentos)}
-                          />
-                          {errors.maxDocumentos && <FieldError fieldId={"cf-max-docs"}>{errors.maxDocumentos}</FieldError>}
-                        </div>
-
-                        <div>
-                          <label htmlFor="cf-precio" className="block text-sm font-medium text-neutralCustom-700 mb-1">
-                            Precio del paquete (COP)
-                          </label>
-                          <input
-                            id="cf-precio"
-                            disabled={!esEditable(cambioPlan, "precioPaquete")}
-                            type="number"
-                            min="0"
-                            value={form.precioPaquete}
-                            onChange={handleChange("precioPaquete")}
-                            className={`field w-full ${errors.precioPaquete ? "border-fiscal-danger field-invalid" : ""}`}
-                            placeholder={
-                              cambioPlan === AMPLIACION
-                                ? "Ej: 90000"
-                                : Number(form.maxDocumentos) > 0
-                                ? `Sugerido: ${calcularPrecio(Number(form.maxDocumentos)).precio}`
-                                : "Se sugiere según la calculadora"
-                            }
-                            {...fieldA11y("cf-precio", errors.precioPaquete)}
-                          />
-                          <p className="text-xs text-neutralCustom-500 mt-1">
-                            {cambioPlan === AMPLIACION
-                              ? "Lo que se cobra por la ampliación."
-                              : "Solo aplica si es una venta. Vacío usa el sugerido."}
-                          </p>
-                          {errors.precioPaquete && <FieldError fieldId={"cf-precio"}>{errors.precioPaquete}</FieldError>}
-                        </div>
-
-                        <div>
-                          <label htmlFor="cf-fecha-inicio" className="block text-sm font-medium text-neutralCustom-700 mb-1">
-                            Fecha de Inicio *
-                          </label>
-                          <input
-                            id="cf-fecha-inicio"
-                            disabled={!esEditable(cambioPlan, "fechaInicio")}
-                            type="date"
-                            value={form.fechaInicio}
-                            onChange={handleChange("fechaInicio")}
-                            className={`field w-full ${errors.fechaInicio ? "border-fiscal-danger field-invalid" : ""}`}
-                            {...fieldA11y("cf-fecha-inicio", errors.fechaInicio)}
-                          />
-                          {errors.fechaInicio && <FieldError fieldId={"cf-fecha-inicio"}>{errors.fechaInicio}</FieldError>}
-                        </div>
-
-                        <div>
-                          <label htmlFor="cf-fecha-fin" className="block text-sm font-medium text-neutralCustom-700 mb-1">
-                            Fecha de Finalización *
-                          </label>
-                          <input
-                            id="cf-fecha-fin"
-                            disabled={!esEditable(cambioPlan, "fechaFin")}
-                            type="date"
-                            value={form.fechaFin}
-                            onChange={handleChange("fechaFin")}
-                            className={`field w-full ${errors.fechaFin ? "border-fiscal-danger field-invalid" : ""}`}
-                            {...fieldA11y("cf-fecha-fin", errors.fechaFin)}
-                          />
-                          {errors.fechaFin && <FieldError fieldId={"cf-fecha-fin"}>{errors.fechaFin}</FieldError>}
-                        </div>
-
                         <div>
                           <label htmlFor="cf-estado" className="block text-sm font-medium text-neutralCustom-700 mb-1">
                             Estado de la Empresa
@@ -872,9 +736,12 @@ export default function CompanyFormPage() {
                         </div>
                       </div>
 
-                      {isEditing && <VentasPlanPanel empresaId={id} onMensaje={setToast} />}
                     </div>
                   </form>
+
+                  {activeTab === "paquetes" && (
+                    <PaquetesPanel empresaId={id} {...paquetes} onMensaje={setToast} />
+                  )}
 
                   {isEditing && activeTab === "apiKeys" && (
                     <div>
@@ -1001,26 +868,28 @@ export default function CompanyFormPage() {
                   )}
                 </div>
 
-                <div className="p-6 border-t border-neutralCustom-100 flex justify-end gap-3 shrink-0">
-                  <Button variant="ghost" onClick={() => navigate("/admin/companies")}>
-                    Cancelar
-                  </Button>
+                {seEditaConFormulario && (
+                  <div className="p-6 border-t border-neutralCustom-100 flex justify-end gap-3 shrink-0">
+                    <Button variant="ghost" onClick={() => navigate("/admin/companies")}>
+                      Cancelar
+                    </Button>
 
-                  {activeTab === "empresa" ? (
-                    <Button variant="primary" onClick={() => setActiveTab("suscripcion")}>
-                      Siguiente
-                    </Button>
-                  ) : activeTab === "suscripcion" ? (
-                    <Button
-                      form="company-form"
-                      type="submit"
-                      variant="primary"
-                      loading={isSaving}
-                    >
-                      {isEditing ? "Guardar" : "Crear empresa"}
-                    </Button>
-                  ) : null}
-                </div>
+                    {activeTab === "empresa" ? (
+                      <Button variant="primary" onClick={() => setActiveTab("accesos")}>
+                        Siguiente
+                      </Button>
+                    ) : activeTab === "accesos" ? (
+                      <Button
+                        form="company-form"
+                        type="submit"
+                        variant="primary"
+                        loading={isSaving}
+                      >
+                        {isEditing ? "Guardar" : "Crear empresa"}
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
               </div>
             )}
           </div>

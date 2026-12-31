@@ -12,6 +12,7 @@ import {
   anularFactura,
   listPublicReferenceTable,
 } from "@ingefact/core-api";
+import { formatearCantidad } from "@ingefact/utils";
 import { ToastAlert, Button, FormSkeleton, ConfirmPopover, ClickableRow } from "@ingefact/ui";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
@@ -422,7 +423,7 @@ export default function InvoiceDetailPage() {
                     {factura.lineas.map((linea) => (
                       <tr key={linea.id}>
                         <td className="px-6 py-3">{linea.descripcion}</td>
-                        <td className="px-6 py-3 text-right">{linea.cantidad}</td>
+                        <td className="px-6 py-3 text-right">{formatearCantidad(linea.cantidad)}</td>
                         <td className="px-6 py-3 text-right">{formatCOP(linea.precio_unitario)}</td>
                         <td className="px-6 py-3 text-right">{formatCOP(linea.impuesto_linea)}</td>
                         <td className="px-6 py-3 text-right font-medium text-neutralCustom-800">

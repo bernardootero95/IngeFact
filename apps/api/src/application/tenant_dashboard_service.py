@@ -4,6 +4,7 @@ from datetime import date
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
+from src.application.caja_service import CajaService
 from src.application.cliente_service import ClienteService
 from src.application.pasos_omitidos_service import ordenar_omitidos
 from src.application.producto_service import ProductoService
@@ -27,10 +28,12 @@ class TenantDashboardService:
 
     def obtener(self, empresa_id: uuid.UUID, hoy: date) -> TenantDashboardResponse:
         facturacion_mes = self._facturacion_entre(empresa_id, *rango_mes(hoy))
+        cajas = CajaService(self.db).listar(empresa_id)
         return TenantDashboardResponse(
             facturas_emitidas_mes=facturacion_mes.cantidad,
             clientes_registrados=ClienteService(self.db).contar(empresa_id),
             resolucion_configurada=ResolucionDianService(self.db).obtener(empresa_id) is not None,
+            resolucion_caja_configurada=all(c.resolucion_configurada for c in cajas) if cajas else None,
             facturacion_mes=facturacion_mes,
             facturacion_mes_anterior=self._facturacion_entre(empresa_id, *rango_mes_anterior(hoy)),
             productos_registrados=ProductoService(self.db).contar(empresa_id),

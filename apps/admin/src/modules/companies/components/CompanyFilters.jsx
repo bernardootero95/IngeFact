@@ -1,4 +1,4 @@
-import { ESTADOS_EMPRESA, ESTADOS_PLAN } from "../companyRows";
+import { ESTADOS_EMPRESA, ESTADOS_PLAN, PRODUCTOS } from "../companyRows";
 
 /**
  * Barra de filtros del listado de empresas: opciones por estado del plan (con
@@ -58,6 +58,19 @@ export default function CompanyFilters({ filtros, onChange, conteo, total, onLim
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </div>
+        <select
+          value={filtros.producto}
+          aria-label="Paquete al que se aplica el estado del plan"
+          onChange={(e) => set("producto")(e.target.value)}
+          className="field w-full sm:w-auto"
+        >
+          <option value="">Los dos paquetes</option>
+          {PRODUCTOS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
         <select
           value={filtros.estado}
           aria-label="Filtrar por estado de la empresa"

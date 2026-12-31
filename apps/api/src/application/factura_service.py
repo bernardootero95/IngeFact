@@ -12,7 +12,11 @@ from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.resolucion_dian_service import ResolucionDianService
 from src.application.habilitacion_dian_service import HabilitacionDianService
-from src.application.suscripcion_service import revisar_alerta_cuota_por_empresa, verificar_cupo_disponible
+from src.application.suscripcion_service import (
+    producto_de_factura,
+    revisar_alerta_cuota_por_empresa,
+    verificar_cupo_disponible,
+)
 from src.core.alegra_client import AlegraApiError, AlegraClient, AlegraTransientError
 from src.core.alegra_reintentos import consultar_documento_recien_creado
 from src.core.alegra_errors import map_alegra_error
@@ -371,16 +375,20 @@ class FacturaService:
         HabilitacionDianService(self.db, self._alegra_client).verificar_habilitada(empresa_id, "facturacion")
 
         resolucion_service = ResolucionDianService(self.db, self._alegra_client)
-        resolucion = resolucion_service.obtener_o_404(empresa_id)
+        resolucion = resolucion_service.obtener_o_404(empresa_id, factura.caja_id)
         if resolucion.fecha_fin < date_cls.today():
             raise HTTPException(status.HTTP_409_CONFLICT, "La Resolucion DIAN configurada ya esta vencida.")
 
-        verificar_cupo_disponible(self.db, empresa_id)
+        verificar_cupo_disponible(self.db, empresa_id, producto_de_factura(factura))
 
         # Reenvio de una factura rechazada: reutiliza el numero ya asignado (ver
         # actualizar_borrador) en vez de pedir uno nuevo.
         es_reenvio = factura.consecutivo is not None
-        consecutivo = factura.consecutivo if es_reenvio else resolucion_service.incrementar_consecutivo(empresa_id)
+        consecutivo = (
+            factura.consecutivo
+            if es_reenvio
+            else resolucion_service.incrementar_consecutivo(empresa_id, factura.caja_id)
+        )
         payload = self._construir_payload_alegra(
             empresa, resolucion, factura, consecutivo, forma_pago, metodo_pago, fecha_vencimiento
         )
@@ -395,7 +403,7 @@ class FacturaService:
             # numero se pidio en este intento (no es un reenvio, que ya lo
             # traia) se devuelve para no dejar un hueco en la resolucion DIAN.
             if not es_reenvio:
-                resolucion_service.revertir_consecutivo(empresa_id, consecutivo)
+                resolucion_service.revertir_consecutivo(empresa_id, consecutivo, factura.caja_id)
             raise HTTPException(status.HTTP_400_BAD_REQUEST, map_alegra_error(exc.status_code, exc.body)) from exc
         except AlegraTransientError as exc:
             raise HTTPException(
