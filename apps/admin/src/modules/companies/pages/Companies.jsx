@@ -8,7 +8,7 @@ import CompanyFilters from "../components/CompanyFilters";
 import CompanyTable from "../components/CompanyTable";
 import { aFilaEmpresa, contarPorPlan, filtrarEmpresas, hoyIso } from "../companyRows";
 
-const FILTROS_VACIOS = { search: "", plan: "", estado: "" };
+const FILTROS_VACIOS = { search: "", plan: "", estado: "", producto: "" };
 
 export default function Companies() {
   const navigate = useNavigate();
@@ -49,9 +49,9 @@ export default function Companies() {
     const hoy = hoyIso();
     return companies.map((c) => aFilaEmpresa(c, hoy));
   }, [companies]);
-  const conteo = useMemo(() => contarPorPlan(filas), [filas]);
+  const conteo = useMemo(() => contarPorPlan(filas, filtros.producto), [filas, filtros.producto]);
   const filtradas = useMemo(() => filtrarEmpresas(filas, filtros), [filas, filtros]);
-  const hayFiltros = Boolean(filtros.search.trim() || filtros.plan || filtros.estado);
+  const hayFiltros = Boolean(filtros.search.trim() || filtros.plan || filtros.estado || filtros.producto);
 
   const handleSyncAlegra = async () => {
     setSyncLoading(true);
@@ -75,7 +75,7 @@ export default function Companies() {
           <div className="min-w-0">
             <h2 className="text-lg font-medium text-neutralCustom-800">Empresas</h2>
             <p className="hidden sm:block text-xs text-neutralCustom-500">
-              Cuentas, planes de documentos y vigencias de tus clientes.
+              Cuentas, paquetes y vigencias de tus clientes.
             </p>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -109,7 +109,7 @@ export default function Companies() {
             />
 
             {loading ? (
-              <TableSkeleton columns={5} label="Cargando empresas..." />
+              <TableSkeleton columns={4} label="Cargando empresas..." />
             ) : loadError ? (
               <div className="p-12 text-center">
                 <p role="alert" className="text-sm text-fiscal-danger mb-3">

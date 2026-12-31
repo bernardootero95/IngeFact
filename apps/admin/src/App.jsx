@@ -13,6 +13,10 @@ import ReferenceDetail from "./modules/references/pages/ReferenceDetail";
 import ReferenceFormPage from "./modules/references/pages/ReferenceFormPage";
 import Companies from "./modules/companies/pages/Companies";
 import CompanyFormPage from "./modules/companies/pages/CompanyFormPage";
+import CatalogoFormPage from "./modules/puntoVenta/pages/CatalogoFormPage";
+import PlanesPage from "./modules/puntoVenta/pages/PlanesPage";
+import { BOLSA_CATALOGO, PLAN } from "./modules/puntoVenta/catalogo";
+import PaqueteAccionPage from "./modules/companies/pages/PaqueteAccionPage";
 import PricingCalculator from "./modules/pricing/pages/PricingCalculator";
 import SettingsPage from "./modules/settings/pages/SettingsPage";
 import ConciliacionPage from "./modules/conciliacion/pages/ConciliacionPage";
@@ -155,6 +159,60 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ConciliacionPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/planes"
+          element={
+            <ProtectedRoute>
+              <PlanesPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/planes/nuevo"
+          element={
+            <ProtectedRoute>
+              <CatalogoFormPage key="plan-nuevo" config={PLAN} />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/planes/:id"
+          element={
+            <ProtectedRoute>
+              <CatalogoFormPage key="plan" config={PLAN} />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/planes/bolsas/nueva"
+          element={
+            <ProtectedRoute>
+              <CatalogoFormPage key="bolsa-nueva" config={BOLSA_CATALOGO} />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/planes/bolsas/:id"
+          element={
+            <ProtectedRoute>
+              <CatalogoFormPage key="bolsa" config={BOLSA_CATALOGO} />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/companies/:id/paquetes/:producto/:accion"
+          element={
+            <ProtectedRoute>
+              <PaqueteAccionPage />
             </ProtectedRoute>
           }
         />

@@ -1,5 +1,7 @@
 import { ClickableRow, Pagination, SortableTh, useTableView } from "@ingefact/ui";
-import { formatoFecha } from "../companyRows";
+import BarraUso from "../../../components/BarraUso";
+import { DOCUMENTOS, PUNTO_VENTA } from "../cambioPlan";
+import { formatoFecha, textoVencimiento } from "../companyRows";
 import PlanBadge from "./PlanBadge";
 
 const ESTADO_EMPRESA = {
@@ -10,37 +12,28 @@ const ESTADO_EMPRESA = {
 
 const rutaEmpresa = (id) => `/admin/companies/${id}/edit`;
 
-function textoVencimiento(fila) {
-  if (fila.dias_para_vencer === null) return null;
-  if (fila.dias_para_vencer < 0) return `Venció hace ${-fila.dias_para_vencer} días`;
-  if (fila.dias_para_vencer === 0) return "Vence hoy";
-  return `Vence en ${fila.dias_para_vencer} días`;
-}
-
-function BarraDocumentos({ fila }) {
-  if (fila.max_documentos === null) return <span className="text-neutralCustom-500">—</span>;
-  const alerta = fila.porcentaje >= 90;
+/** Estado, vencimiento y consumo de un paquete en una sola celda. */
+function CeldaPaquete({ paquete, umbral }) {
+  if (paquete.estado === "sin_plan") return <span className="text-neutralCustom-500">No lo tiene</span>;
   return (
-    <div className="w-full max-w-[160px]">
-      <div className="mb-1 flex justify-between gap-2 text-xs tabular-nums">
-        <span className={alerta ? "font-semibold text-fiscal-danger" : "text-neutralCustom-700"}>
-          {fila.documentos_usados.toLocaleString("es-CO")} / {fila.max_documentos.toLocaleString("es-CO")}
-        </span>
-        <span className="text-neutralCustom-500">{fila.porcentaje}%</span>
+    <div className="w-48">
+      <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <PlanBadge estado={paquete.estado} />
+        {paquete.plan && <span className="text-xs text-neutralCustom-600">{paquete.plan}</span>}
       </div>
-      <div
-        className="h-1.5 w-full rounded-full bg-neutralCustom-100"
-        role="progressbar"
-        aria-label="Documentos usados"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.min(fila.porcentaje, 100)}
+      <BarraUso usados={paquete.usados} maximo={paquete.maximo} umbral={umbral} />
+      <p
+        title={`Último día: ${formatoFecha(paquete.fechaFin)}`}
+        className={`mt-1 text-xs ${
+          paquete.estado === "vencido"
+            ? "text-fiscal-danger"
+            : paquete.estado === "por_vencer"
+              ? "text-amber-700"
+              : "text-neutralCustom-500"
+        }`}
       >
-        <div
-          className={`h-1.5 rounded-full ${alerta ? "bg-fiscal-danger" : "bg-brand-500"}`}
-          style={{ width: `${Math.min(fila.porcentaje, 100)}%` }}
-        />
-      </div>
+        {textoVencimiento(paquete.dias)}
+      </p>
     </div>
   );
 }
@@ -69,9 +62,8 @@ export default function CompanyTable({ filas, hayFiltros }) {
           <thead className="border-b border-neutralCustom-100 bg-neutralCustom-50 text-xs uppercase text-neutralCustom-500">
             <tr>
               <SortableTh sortKey="razon_social" sort={view.sort} onSort={view.toggleSort}>Empresa</SortableTh>
-              <SortableTh sortKey="gravedad_plan" sort={view.sort} onSort={view.toggleSort}>Plan</SortableTh>
-              <SortableTh sortKey="fecha_fin" sort={view.sort} onSort={view.toggleSort}>Vigencia</SortableTh>
-              <SortableTh sortKey="porcentaje" sort={view.sort} onSort={view.toggleSort}>Documentos</SortableTh>
+              <SortableTh sortKey="gravedad_documentos" sort={view.sort} onSort={view.toggleSort}>Documentos</SortableTh>
+              <SortableTh sortKey="gravedad_punto_venta" sort={view.sort} onSort={view.toggleSort}>Punto de venta</SortableTh>
               <SortableTh sortKey="estado" sort={view.sort} onSort={view.toggleSort}>Estado</SortableTh>
             </tr>
           </thead>
@@ -87,32 +79,10 @@ export default function CompanyTable({ filas, hayFiltros }) {
                     <p className="mt-0.5 font-mono text-xs text-neutralCustom-500">NIT {fila.nit}</p>
                   </td>
                   <td className="px-6 py-4">
-                    <PlanBadge estado={fila.estado_plan} />
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4">
-                    {fila.fecha_fin ? (
-                      <>
-                        <p className="text-neutralCustom-700 tabular-nums">
-                          {formatoFecha(fila.fecha_inicio)} – {formatoFecha(fila.fecha_fin)}
-                        </p>
-                        <p
-                          className={`mt-0.5 text-xs ${
-                            fila.dias_para_vencer < 0
-                              ? "text-fiscal-danger"
-                              : fila.estado_plan === "por_vencer"
-                                ? "text-amber-700"
-                                : "text-neutralCustom-500"
-                          }`}
-                        >
-                          {textoVencimiento(fila)}
-                        </p>
-                      </>
-                    ) : (
-                      <span className="text-neutralCustom-500">—</span>
-                    )}
+                    <CeldaPaquete paquete={fila.paquetes[DOCUMENTOS]} umbral={90} />
                   </td>
                   <td className="px-6 py-4">
-                    <BarraDocumentos fila={fila} />
+                    <CeldaPaquete paquete={fila.paquetes[PUNTO_VENTA]} umbral={80} />
                   </td>
                   <td className="px-6 py-4">
                     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${estado.clase}`}>

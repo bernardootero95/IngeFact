@@ -1,3 +1,4 @@
+import { NOMBRE_PRODUCTO, PUNTO_VENTA } from "../../companies/cambioPlan";
 import { formatoCop, formatoNumero } from "../../conciliacion/conciliacion";
 
 const formatoFecha = (iso) =>
@@ -49,7 +50,9 @@ export function VentasMes({ finanzas }) {
               <div className="min-w-0">
                 <p className="text-sm font-medium text-neutralCustom-800 truncate">{venta.razon_social}</p>
                 <p className="text-xs text-neutralCustom-500 mt-0.5">
-                  {formatoNumero(venta.max_documentos)} documentos · {formatoFecha(venta.fecha_compra)}
+                  {venta.es_bolsa ? "Bolsa" : NOMBRE_PRODUCTO[venta.producto]} · {formatoNumero(venta.max_documentos)}{" "}
+                  documentos{venta.producto === PUNTO_VENTA && !venta.es_bolsa && " al mes"} ·{" "}
+                  {formatoFecha(venta.fecha_compra)}
                 </p>
               </div>
               <span className="text-sm font-medium text-neutralCustom-800 shrink-0 tabular-nums">
@@ -72,7 +75,8 @@ export function DesgloseGanancia({ finanzas }) {
       <p className="text-xs text-neutralCustom-500 mt-0.5 mb-3">
         Servidor: US$ {finanzas.costo_servidor_usd} a TRM {formatoNumero(finanzas.trm_usd_cop)}.
       </p>
-      <FilaDesglose etiqueta="Paquetes vendidos" valor={finanzas.ingresos_paquetes} />
+      <FilaDesglose etiqueta="Paquetes de Documentos" valor={finanzas.ingresos_documentos} />
+      <FilaDesglose etiqueta="Punto de venta (planes y bolsas)" valor={finanzas.ingresos_punto_venta} />
       <FilaDesglose
         etiqueta={`Costo de Alegra (${formatoNumero(finanzas.documentos_emitidos)} documentos)`}
         valor={finanzas.costo_alegra}
