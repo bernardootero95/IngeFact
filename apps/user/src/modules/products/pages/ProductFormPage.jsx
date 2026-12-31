@@ -10,6 +10,7 @@ import {
 import { SearchableSelect, Button, FormSkeleton, FieldError, fieldA11y } from "@ingefact/ui";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
+import { calcularLinea } from "@ingefact/utils";
 import { validateField } from "./ProductFormPage.validation";
 
 const TIPOS_PRODUCTO = [
@@ -22,6 +23,7 @@ const UNIDAD_MEDIDA_DEFAULT = "94";
 const emptyForm = {
   tipo: "bien",
   codigo: "",
+  codigo_barras: "",
   nombre: "",
   descripcion: "",
   precio: "",
@@ -30,8 +32,11 @@ const emptyForm = {
   valor_impuesto_excluido: "",
 };
 
+const formatoCOP = (valor) =>
+  new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(valor);
+
 const REQUIRED_FIELDS = ["codigo", "nombre", "precio", "unidad_medida"];
-const VALIDATED_ON_SUBMIT = [...REQUIRED_FIELDS, "valor_impuesto_excluido"];
+const VALIDATED_ON_SUBMIT = [...REQUIRED_FIELDS, "codigo_barras", "valor_impuesto_excluido"];
 
 export default function ProductFormPage() {
   const navigate = useNavigate();
@@ -77,6 +82,7 @@ export default function ProductFormPage() {
         setFormData({
           tipo: producto.tipo,
           codigo: producto.codigo,
+          codigo_barras: producto.codigo_barras || "",
           nombre: producto.nombre,
           descripcion: producto.descripcion || "",
           precio: String(producto.precio),
@@ -137,6 +143,7 @@ export default function ProductFormPage() {
     const payload = {
       tipo: formData.tipo,
       codigo: formData.codigo.trim(),
+      codigo_barras: formData.codigo_barras.trim() || null,
       nombre: formData.nombre.trim(),
       descripcion: formData.descripcion.trim() || null,
       precio: Number(formData.precio),
@@ -162,6 +169,14 @@ export default function ProductFormPage() {
       setIsSaving(false);
     }
   };
+
+  const impuesto = impuestoOptions.find((o) => o.key === formData.impuestoKey);
+  const conImpuestos = calcularLinea({
+    cantidad: 1,
+    precio: formData.precio,
+    tarifa: impuesto?.tarifa,
+    valorExcluido: formData.tipo === "bien" ? formData.valor_impuesto_excluido : 0,
+  });
 
   const hasErrors = Object.values(errors).some(Boolean);
 
@@ -244,6 +259,26 @@ export default function ProductFormPage() {
                     />
                     {errors.codigo && <FieldError fieldId={"codigo"}>{errors.codigo}</FieldError>}
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="codigo_barras" className="block text-sm font-medium text-neutralCustom-600 mb-1">
+                    Código de barras
+                  </label>
+                  <input
+                    type="text"
+                    id="codigo_barras"
+                    name="codigo_barras"
+                    value={formData.codigo_barras}
+                    onChange={handleChange}
+                    // El lector manda Enter al final: que no guarde el formulario a medio llenar.
+                    onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                    autoComplete="off"
+                    className={`field w-full ${errors.codigo_barras ? "border-fiscal-danger field-invalid" : ""}`}
+                    placeholder="Escanéalo o escríbelo (opcional)"
+                    {...fieldA11y("codigo_barras", errors.codigo_barras)}
+                  />
+                  <FieldError fieldId="codigo_barras">{errors.codigo_barras}</FieldError>
                 </div>
 
                 <div>
@@ -373,6 +408,16 @@ export default function ProductFormPage() {
                     </div>
                   )}
                 </div>
+
+                {Number(formData.precio) > 0 && (
+                  <p role="status" className="rounded-brand-md bg-neutralCustom-50 p-3 text-sm text-neutralCustom-600">
+                    Precio final al cliente:{" "}
+                    <strong className="font-semibold tabular-nums text-neutralCustom-800">
+                      {formatoCOP(conImpuestos.total)}
+                    </strong>
+                    {conImpuestos.impuesto > 0 && ` (incluye ${formatoCOP(conImpuestos.impuesto)} de ${impuesto.label})`}
+                  </p>
+                )}
 
                 <div className="flex justify-end gap-3 pt-4 border-t border-neutralCustom-100">
                   <Button

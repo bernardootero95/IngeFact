@@ -1,3 +1,4 @@
+import { errorCantidad, formatearCantidad } from "@ingefact/utils";
 const formatCOP = (value) =>
   new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(value);
 
@@ -25,7 +26,7 @@ export default function SeccionLineasCredito({ seleccion, error, onToggleLinea, 
             {seleccion.map((linea) => {
               const cantidadOriginal = Number(linea.facturaLinea.cantidad);
               const yaAcreditado = cantidadOriginal - linea.disponible;
-              const cantidadInvalida = linea.incluida && (linea.cantidad === "" || Number(linea.cantidad) <= 0);
+              const cantidadInvalida = linea.incluida && Boolean(errorCantidad(linea.cantidad));
               const subtotalLinea = linea.incluida ? (Number(linea.cantidad) || 0) * Number(linea.facturaLinea.precio_unitario) : 0;
               const sinDisponible = linea.disponible <= 0;
 
@@ -48,13 +49,13 @@ export default function SeccionLineasCredito({ seleccion, error, onToggleLinea, 
                       {linea.facturaLinea.tributo && ` · ${linea.facturaLinea.tributo} ${linea.facturaLinea.tarifa_impuesto}%`}
                     </p>
                   </td>
-                  <td className="py-2 pr-2 text-right align-top">{cantidadOriginal}</td>
-                  <td className="py-2 pr-2 text-right align-top">{yaAcreditado}</td>
+                  <td className="py-2 pr-2 text-right align-top">{formatearCantidad(cantidadOriginal)}</td>
+                  <td className="py-2 pr-2 text-right align-top">{formatearCantidad(yaAcreditado)}</td>
                   <td className="py-2 pr-2 align-top">
                     <input
                       type="number"
                       min="0"
-                      step="1"
+                      step="any"
                       value={linea.cantidad}
                       disabled={!linea.incluida}
                       aria-label={`Cantidad a acreditar de ${linea.facturaLinea.descripcion}`}

@@ -145,6 +145,8 @@ class FacturaResponse(BaseModel):
     fecha_respuesta: datetime | None
     creado: datetime
     cotizacion: CotizacionDeFacturaResponse | None
+    # Caja de Punto de venta que la emitio; None = desde IngeFact.
+    caja_id: str | None = None
     lineas: list[FacturaLineaResponse]
 
     @staticmethod
@@ -176,6 +178,7 @@ class FacturaResponse(BaseModel):
             )
             if factura.cotizacion
             else None,
+            caja_id=str(factura.caja_id) if factura.caja_id else None,
             lineas=[FacturaLineaResponse.from_model(linea) for linea in factura.lineas],
         )
 

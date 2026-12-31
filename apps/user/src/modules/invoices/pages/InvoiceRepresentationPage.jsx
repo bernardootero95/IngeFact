@@ -5,10 +5,12 @@ import { NumerosALetras } from "numero-a-letras";
 import {
   getFactura,
   getCliente,
+  getResolucionCaja,
   getResolucionDian,
   listPublicReferenceTable,
   obtenerFirmaDigitalFactura,
 } from "@ingefact/core-api";
+import { formatearCantidad } from "@ingefact/utils";
 import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
 import { LogoDocumento, NombreEmisor } from "../../../components/EncabezadoEmisor";
 import { Button, ArrowLeftIcon } from "@ingefact/ui";
@@ -85,7 +87,7 @@ export default function InvoiceRepresentationPage() {
       const [clienteData, resolucionData, departamentos, municipios, formasPago, metodosPago, tributos] =
         await Promise.all([
           getCliente(facturaData.cliente_id),
-          getResolucionDian().catch(() => null),
+          (facturaData.caja_id ? getResolucionCaja(facturaData.caja_id) : getResolucionDian()).catch(() => null),
           listPublicReferenceTable("departamentos").catch(() => []),
           listPublicReferenceTable("municipios").catch(() => []),
           listPublicReferenceTable("formas_pago").catch(() => []),
@@ -264,7 +266,7 @@ export default function InvoiceRepresentationPage() {
               <tr key={linea.id}>
                 <td className="py-1.5 px-2 border border-neutralCustom-300 align-top">{linea.codigo || "-"}</td>
                 <td className="py-1.5 px-2 border border-neutralCustom-300 align-top">{linea.descripcion}</td>
-                <td className="py-1.5 px-2 border border-neutralCustom-300 text-right align-top">{linea.cantidad}</td>
+                <td className="py-1.5 px-2 border border-neutralCustom-300 text-right align-top">{formatearCantidad(linea.cantidad)}</td>
                 <td className="py-1.5 px-2 border border-neutralCustom-300 text-right align-top">
                   {formatCOP(linea.precio_unitario)}
                 </td>

@@ -1,4 +1,4 @@
-import { calcularLinea, excluidoProporcional } from "@ingefact/utils";
+import { calcularLinea, errorCantidad, excluidoProporcional } from "@ingefact/utils";
 
 export function validateMotivo(motivoCodigo) {
   if (!motivoCodigo) return "Selecciona un motivo.";
@@ -6,16 +6,14 @@ export function validateMotivo(motivoCodigo) {
 }
 
 export function validateLineaCantidad(cantidad) {
-  const numero = Number(cantidad);
-  if (!cantidad || Number.isNaN(numero) || numero <= 0) return "La cantidad debe ser mayor a 0.";
-  return "";
+  return errorCantidad(cantidad);
 }
 
 export function validateLineasDebito(seleccion) {
   const incluidas = seleccion.filter((linea) => linea.incluida);
   if (incluidas.length === 0) return "Selecciona al menos una línea a cargar.";
   if (incluidas.some((linea) => Boolean(validateLineaCantidad(linea.cantidad)))) {
-    return "Revisa las cantidades: deben ser mayores a 0.";
+    return "Revisa las cantidades: deben ser mayores a 0 y con hasta 3 decimales.";
   }
   return "";
 }

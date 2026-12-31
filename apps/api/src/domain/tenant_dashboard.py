@@ -9,7 +9,7 @@ ESTADO_FACTURA_EMITIDA = "aceptada"
 # Pasos del checklist que se pueden omitir: los que solo sirven para emitir
 # facturas. La habilitacion ("alegra") no esta: sin ella tampoco se pueden
 # registrar eventos de aceptacion (FacturaRecibidaService.empresa_habilitada).
-PASOS_OMITIBLES = ("resolucion", "cliente", "producto", "factura")
+PASOS_OMITIBLES = ("resolucion", "resolucion_caja", "cliente", "producto", "factura")
 
 
 class FacturacionMes(BaseModel):
@@ -21,6 +21,8 @@ class TenantDashboardResponse(BaseModel):
     facturas_emitidas_mes: int
     clientes_registrados: int
     resolucion_configurada: bool
+    # La de las cajas de Punto de venta; None si la empresa no tiene cajas.
+    resolucion_caja_configurada: bool | None = None
     # Mes calendario en hora de Colombia (por la fecha de la factura).
     facturacion_mes: FacturacionMes
     facturacion_mes_anterior: FacturacionMes

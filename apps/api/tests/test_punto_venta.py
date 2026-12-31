@@ -18,6 +18,8 @@ from src.application.suscripcion_service import (
     revisar_alerta_cuota_por_empresa,
     verificar_cupo_disponible,
 )
+from src.application.tenant_actividad_service import TenantActividadService
+from src.application.tenant_dashboard_service import TenantDashboardService
 from src.core.security import create_access_token
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA
 from src.domain.empresa import CambiarPlanRequest
@@ -34,6 +36,7 @@ from src.infrastructure.db.models import (
     NotaCredito,
     PlanPuntoVenta,
     Producto,
+    ResolucionDian,
     UsuarioAdmin,
     UsuarioEmpresa,
 )
@@ -498,3 +501,25 @@ def test_suspender_y_reactivar_quedan_en_el_historial(db_session):
     assert [h.accion for h in HistorialEmpresaService(db_session).listar(empresa.id)] == [
         "empresa_reactivada", "empresa_suspendida"
     ]
+
+
+def test_el_inicio_pide_y_vigila_la_resolucion_de_la_caja(db_session):
+    empresa = _empresa(db_session)
+    kpis = lambda: TenantDashboardService(db_session).obtener(empresa.id, INICIO)  # noqa: E731
+    assert kpis().resolucion_caja_configurada is None
+
+    _registrar(db_session, empresa, _plan(db_session))
+    assert kpis().resolucion_caja_configurada is False
+
+    caja = CajaService(db_session).listar(empresa.id)[0]
+    db_session.add(
+        ResolucionDian(
+            empresa_id=empresa.id, caja_id=caja.id, numero_resolucion="1", prefijo="PV", rango_minimo=1,
+            rango_maximo=1000, fecha_inicio=INICIO, fecha_fin=INICIO + timedelta(days=5), technical_key="k",
+            consecutivo_actual=1,
+        )
+    )
+    db_session.commit()
+    assert kpis().resolucion_caja_configurada is True
+    alertas = TenantActividadService(db_session).obtener(empresa.id, INICIO).alertas.resoluciones
+    assert [(a.tipo, a.prefijo) for a in alertas] == [("punto_venta", "PV")]

@@ -47,9 +47,9 @@ describe("alertasDashboard", () => {
       ],
     });
     expect(lista.map((a) => a.id)).toEqual([
-      "resolucion-factura",
+      "resolucion-factura-SETP",
       "rechazados",
-      "resolucion-documento_soporte",
+      "resolucion-documento_soporte-DS",
       "recibidas",
       "borradores",
       "validacion",

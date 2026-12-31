@@ -1,3 +1,4 @@
+import { errorCantidad } from "@ingefact/utils";
 const formatCOP = (value) =>
   new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(value);
 
@@ -21,7 +22,7 @@ export default function SeccionLineasDebito({ seleccion, error, onToggleLinea, o
           </thead>
           <tbody className="divide-y divide-neutralCustom-100">
             {seleccion.map((linea) => {
-              const cantidadInvalida = linea.incluida && (linea.cantidad === "" || Number(linea.cantidad) <= 0);
+              const cantidadInvalida = linea.incluida && Boolean(errorCantidad(linea.cantidad));
               const subtotalLinea = linea.incluida ? (Number(linea.cantidad) || 0) * Number(linea.facturaLinea.precio_unitario) : 0;
 
               return (
@@ -46,7 +47,7 @@ export default function SeccionLineasDebito({ seleccion, error, onToggleLinea, o
                     <input
                       type="number"
                       min="0"
-                      step="1"
+                      step="any"
                       value={linea.cantidad}
                       disabled={!linea.incluida}
                       aria-label={`Cantidad de ${linea.facturaLinea.descripcion}`}

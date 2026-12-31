@@ -163,3 +163,30 @@ describe("pasos omitidos", () => {
     expect(pasos[0].omitido).toBe(false);
   });
 });
+
+describe("pasosConfiguracion con Punto de venta", () => {
+  const pdv = { punto_venta: suscripcion() };
+  const ids = (empresa, kpis) => pasosConfiguracion(empresa, kpis).map((p) => p.id);
+
+  it("pide la resolución de la caja además de la de la oficina", () => {
+    const empresa = empresaCon(suscripcion(), pdv);
+    expect(ids(empresa, { resolucion_caja_configurada: false })).toEqual([
+      "alegra", "resolucion", "resolucion_caja", "cliente", "producto", "factura",
+    ]);
+  });
+
+  it("con solo Punto de venta no pide nada de la oficina", () => {
+    expect(ids(empresaCon(null, pdv), { resolucion_caja_configurada: true })).toEqual([
+      "alegra", "resolucion_caja", "cliente", "producto",
+    ]);
+  });
+});
+
+it("consumoPlan de Punto de venta trae bolsas y renovación del cupo", () => {
+  const empresa = empresaCon(null, {
+    punto_venta: suscripcion({ plan_nombre: "Pequeña", mes_renueva: "2027-02-15", bolsas_disponibles: 500, documentos_usados: 85 }),
+  });
+  expect(consumoPlan(empresa, "punto_venta")).toMatchObject({
+    disponibles: 15, bolsas: 500, renueva: "2027-02-15", plan: "Pequeña", tono: "aviso",
+  });
+});

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   ESTADO_PLAN,
   alertasPorVencer,
+  avisosDePlan,
+  todoVencido,
   textoDocumentos,
   textoVencimiento,
   tituloPorVencer,
@@ -98,5 +100,60 @@ describe("tieneArchivosDian", () => {
     expect(tieneArchivosDian({ cufe: "abc" })).toBe(true);
     expect(tieneArchivosDian({ cune: "abc" })).toBe(true);
     expect(tieneArchivosDian({ cufe: null })).toBe(false);
+  });
+});
+
+describe("paquetes de la empresa", () => {
+  const documentos = (extra) => ({
+    estado_plan: "vigente", max_documentos: 100, documentos_usados: 10, dias_para_vencer: 90, fecha_fin: "2027-06-30", ...extra,
+  });
+  const caja = (extra) => ({ ...documentos(), max_documentos: 600, bolsas_disponibles: 0, mes_renueva: "2027-02-15", ...extra });
+  const empresa = (suscripcion, punto_venta) => ({
+    id: "e1", razon_social: "Demo SAS", numero_identificacion: "900123456", suscripcion, punto_venta,
+  });
+
+  it("la app se cierra solo si vencieron todos", () => {
+    const vencido = { estado_plan: "vencido", dias_para_vencer: -1 };
+    expect(todoVencido(empresa(null, null))).toBe(false);
+    expect(todoVencido(empresa(documentos(vencido), null))).toBe(true);
+    expect(todoVencido(empresa(documentos(vencido), caja()))).toBe(false);
+    expect(todoVencido(empresa(null, caja(vencido)))).toBe(true);
+  });
+
+  it("sin nada que decir no hay avisos", () => {
+    expect(avisosDePlan(null)).toEqual([]);
+    expect(avisosDePlan(empresa(documentos(), caja()))).toEqual([]);
+  });
+
+  it("un paquete vencido con el otro activo se avisa sin cerrar la app", () => {
+    const [aviso] = avisosDePlan(empresa(documentos({ estado_plan: "vencido" }), caja()));
+    expect(aviso).toMatchObject({ id: "documentos:vencido", tono: "danger", accion: "Renovar paquete" });
+    expect(aviso.textos[0]).toContain("Punto de venta sigue funcionando");
+  });
+
+  it("Punto de venta avisa desde el 80 % del mes y ofrece más documentos", () => {
+    expect(avisosDePlan(empresa(null, caja({ documentos_usados: 479 })))).toEqual([]);
+    const [aviso] = avisosDePlan(empresa(null, caja({ documentos_usados: 480 })));
+    expect(aviso).toMatchObject({ id: "punto_venta:por_vencer", accion: "Comprar documentos" });
+    expect(aviso.titulo).toBe("Punto de venta: te quedan pocos documentos");
+    expect(aviso.textos).toEqual(["Te quedan 120 documentos de 600 para vender este mes."]);
+    expect(decodeURIComponent(aviso.enlace)).toContain("más documentos para mi Punto de venta");
+  });
+
+  it("cuenta las bolsas aparte del cupo del mes", () => {
+    const textos = (extra) => avisosDePlan(empresa(null, caja({ bolsas_disponibles: 500, ...extra })))[0].textos[0];
+    expect(textos({ documentos_usados: 590 })).toContain("Además tienes 500 documentos en bolsas");
+    expect(textos({ documentos_usados: 650, bolsas_disponibles: 450 })).toContain("usando tus bolsas: te quedan 450");
+  });
+
+  it("sin cupo dice cuándo se renueva, si el plan alcanza", () => {
+    const texto = (extra) => avisosDePlan(empresa(null, caja({ estado_plan: "sin_cupo", ...extra })))[0].textos[0];
+    expect(texto()).toContain("se renueve el 15/02/2027");
+    expect(texto({ mes_renueva: null })).not.toContain("se renueve");
+  });
+
+  it("los dos paquetes pueden avisar a la vez", () => {
+    const ids = avisosDePlan(empresa(documentos({ estado_plan: "sin_cupo" }), caja({ dias_para_vencer: 5 }))).map((a) => a.id);
+    expect(ids).toEqual(["documentos:sin_cupo", "punto_venta:por_vencer"]);
   });
 });

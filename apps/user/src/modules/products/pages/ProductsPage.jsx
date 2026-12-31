@@ -103,7 +103,7 @@ export default function ProductsPage() {
                   type="text"
                   value={search}
                   onChange={handleSearchChange}
-                  aria-label="Buscar productos por código o nombre" placeholder="Buscar por código o nombre..."
+                  aria-label="Buscar productos por código, código de barras o nombre" placeholder="Buscar por código, barras o nombre..."
                   className="field w-full pl-9 pr-4"
                 />
                 <svg

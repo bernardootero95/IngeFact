@@ -3,15 +3,27 @@ import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
 import ResolutionPanel from "./ResolutionPanel";
 import SupportDocumentResolutionPanel from "./SupportDocumentResolutionPanel";
+import PuntoVentaResolutionPanel from "./PuntoVentaResolutionPanel";
+import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
+import { PUNTO_VENTA, paqueteDe, soloPuntoVenta } from "../../plan/planEstado";
 
-const TABS = [
+const TABS_OFICINA = [
   { id: "facturacion", label: "Facturación electrónica", Panel: ResolutionPanel },
   { id: "documento-soporte", label: "Documento Soporte", Panel: SupportDocumentResolutionPanel },
 ];
 
-const DEFAULT_TAB = TABS[0].id;
+const TAB_PUNTO_VENTA = { id: "punto-de-venta", label: "Punto de venta", Panel: PuntoVentaResolutionPanel };
+
+/** Cada empresa ve las resoluciones de los paquetes que tiene. */
+function tabsDe(empresa) {
+  if (soloPuntoVenta(empresa)) return [TAB_PUNTO_VENTA];
+  return paqueteDe(empresa, PUNTO_VENTA) ? [...TABS_OFICINA, TAB_PUNTO_VENTA] : TABS_OFICINA;
+}
 
 export default function ResolutionsSettingsPage() {
+  const { empresa } = useCurrentEmpresa();
+  const TABS = tabsDe(empresa);
+  const DEFAULT_TAB = TABS[0].id;
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : DEFAULT_TAB;
@@ -35,7 +47,7 @@ export default function ResolutionsSettingsPage() {
         </header>
 
         <div className="px-4 md:px-8 bg-white border-b border-neutralCustom-100 shrink-0">
-          <div role="tablist" aria-label="Tipo de resolución" className="flex gap-6">
+          <div role="tablist" aria-label="Tipo de resolución" className="flex gap-6 overflow-x-auto">
             {TABS.map((tab) => {
               const selected = tab.id === activeTab;
               return (
@@ -47,7 +59,7 @@ export default function ResolutionsSettingsPage() {
                   aria-selected={selected}
                   aria-controls={`panel-${tab.id}`}
                   onClick={() => selectTab(tab.id)}
-                  className={`py-3 text-sm font-medium border-b-2 transition-colors ${
+                  className={`shrink-0 whitespace-nowrap py-3 text-sm font-medium border-b-2 transition-colors ${
                     selected
                       ? "border-brand-600 text-brand-600"
                       : "border-transparent text-neutralCustom-500 hover:text-neutralCustom-800"
@@ -61,7 +73,7 @@ export default function ResolutionsSettingsPage() {
         </div>
 
         <div className="p-4 md:p-8 flex-1 overflow-y-auto">
-          {/* Ambos paneles quedan montados y solo se oculta el inactivo: asi
+          {/* Todos los paneles quedan montados y solo se oculta el inactivo: asi
               cambiar de pestana no pierde lo que se este editando. */}
           {TABS.map(({ id, Panel }) => (
             <div key={id} role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} hidden={id !== activeTab}>

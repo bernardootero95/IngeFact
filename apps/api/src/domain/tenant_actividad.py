@@ -50,7 +50,7 @@ class DocumentoReciente(BaseModel):
 
 
 class AlertaResolucion(BaseModel):
-    tipo: str  # factura | documento_soporte
+    tipo: str  # factura | punto_venta | documento_soporte
     prefijo: str
     restantes: int
     dias_para_vencer: int

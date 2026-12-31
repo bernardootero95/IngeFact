@@ -1,5 +1,6 @@
 export function validateField(name, value, context = {}) {
   if (name === "codigo" && !value.trim()) return "El código interno es obligatorio.";
+  if (name === "codigo_barras" && value.trim().length > 50) return "No puede superar 50 caracteres.";
   if (name === "nombre" && !value.trim()) return "El nombre es obligatorio.";
   if (name === "precio") {
     if (value === "" || value === null) return "El precio es obligatorio.";
