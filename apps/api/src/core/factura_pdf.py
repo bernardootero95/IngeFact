@@ -32,7 +32,7 @@ MONEDA = "COP"
 def generar_representacion_pdf(db: Session, factura: Factura, firma_digital: str | None) -> bytes:
     empresa = db.get(Empresa, factura.empresa_id)
     cliente = factura.cliente
-    resolucion = ResolucionDianService(db).obtener(factura.empresa_id)
+    resolucion = ResolucionDianService(db).obtener(factura.empresa_id, factura.caja_id)
 
     catalogos = cargar_catalogos_comunes(db)
     tabla_ref = ReferenceTableService(db)

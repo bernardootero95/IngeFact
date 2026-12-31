@@ -3,6 +3,8 @@ from datetime import date
 
 from pydantic import BaseModel, field_validator
 
+from src.domain.cantidad import cantidad_valida
+
 TIPOS_VALIDOS = ("bien", "servicio")
 
 
@@ -72,9 +74,7 @@ class ItemFacturaExternaRequest(BaseModel):
     @field_validator("cantidad")
     @classmethod
     def cantidad_positiva(cls, v: float) -> float:
-        if v <= 0:
-            raise ValueError("La cantidad debe ser mayor a 0.")
-        return v
+        return cantidad_valida(v)
 
     @field_validator("precio_unitario")
     @classmethod

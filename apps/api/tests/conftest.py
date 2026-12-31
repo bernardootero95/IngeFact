@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -14,7 +15,10 @@ from src.infrastructure.db import models  # noqa: E402,F401
 from src.infrastructure.db.session import Base, get_db  # noqa: E402
 from src.main import app  # noqa: E402
 
-TEST_DATABASE_URL = get_settings().database_url.rsplit("/", 1)[0] + "/ingefact_test"
+# TEST_DATABASE_NAME permite correr partes de la suite a la vez, cada una en su base.
+TEST_DATABASE_URL = (
+    get_settings().database_url.rsplit("/", 1)[0] + "/" + os.environ.get("TEST_DATABASE_NAME", "ingefact_test")
+)
 
 # Modulos de src/application que importan EmailClient -- se agregan aqui a
 # medida que mas servicios envian correo, para que ningun test golpee la red

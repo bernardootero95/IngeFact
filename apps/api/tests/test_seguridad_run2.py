@@ -166,7 +166,7 @@ def test_un_webhook_entre_las_lecturas_del_cupo_no_regala_un_documento(db_sessio
 
     original = suscripcion_service.documentos_disponibles
 
-    def con_webhook_intercalado(db, empresa_id):
+    def con_webhook_intercalado(db, *args):
         # El webhook de Alegra acepta el documento pendiente justo aqui.
         sesion = _Sesiones()
         try:
@@ -176,7 +176,7 @@ def test_un_webhook_entre_las_lecturas_del_cupo_no_regala_un_documento(db_sessio
             sesion.commit()
         finally:
             sesion.close()
-        return original(db, empresa_id)
+        return original(db, *args)
 
     monkeypatch.setattr(suscripcion_service, "documentos_disponibles", con_webhook_intercalado)
 

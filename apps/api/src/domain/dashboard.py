@@ -19,6 +19,7 @@ class ClienteAlertaResponse(BaseModel):
 
     empresa_id: str
     razon_social: str
+    producto: str
     max_documentos: int
     documentos_usados: int
     porcentaje_usado: float
@@ -30,6 +31,9 @@ class VentaPaqueteResponse(BaseModel):
     id: str
     empresa_id: str
     razon_social: str
+    producto: str
+    es_bolsa: bool
+    nombre: str | None
     max_documentos: int
     precio: float
     fecha_compra: datetime
@@ -45,6 +49,8 @@ class FinanzasMesResponse(BaseModel):
     documentos_vendidos_mes: int
     documentos_maximos_mes: int
     ingresos_paquetes: float
+    ingresos_documentos: float
+    ingresos_punto_venta: float
     costo_alegra: float
     costo_servidor_cop: float
     costo_servidor_usd: float

@@ -131,12 +131,13 @@ class TenantActividadService:
     def _alertas_resolucion(self, empresa_id: uuid.UUID, hoy: date):
         alertas = []
         for tipo, modelo in ((TIPO_FACTURA, ResolucionDian), (TIPO_DOCUMENTO_SOPORTE, ResolucionDocumentoSoporte)):
-            r = self.db.execute(select(modelo).where(modelo.empresa_id == empresa_id)).scalar_one_or_none()
-            if r is None:
-                continue
-            alerta = alerta_resolucion(
-                tipo, r.prefijo, r.rango_minimo, r.rango_maximo, r.consecutivo_actual, r.fecha_fin, hoy
-            )
-            if alerta:
-                alertas.append(alerta)
+            # La de factura puede ser mas de una: la de la oficina y la de cada caja.
+            for r in self.db.execute(
+                select(modelo).where(modelo.empresa_id == empresa_id).order_by(modelo.creado)
+            ).scalars():
+                alerta = alerta_resolucion(
+                    tipo, r.prefijo, r.rango_minimo, r.rango_maximo, r.consecutivo_actual, r.fecha_fin, hoy
+                )
+                if alerta:
+                    alertas.append(alerta)
         return alertas

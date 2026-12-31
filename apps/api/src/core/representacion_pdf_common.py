@@ -9,6 +9,7 @@ from num2words import num2words
 
 from src.application.reference_table_service import ReferenceTableService
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA
+from src.domain.cantidad import formatear_cantidad
 
 MONEDA = "COP"
 
@@ -140,7 +141,7 @@ def render_filas_lineas(lineas) -> str:
         <tr>
           <td>{linea.codigo or "-"}</td>
           <td>{linea.descripcion}</td>
-          <td class="num">{linea.cantidad}</td>
+          <td class="num">{formatear_cantidad(linea.cantidad)}</td>
           <td class="num">{formatear_cop(float(linea.precio_unitario))}</td>
           <td class="num">{formatear_cop(float(linea.subtotal_linea))}</td>
           <td class="num">{formatear_cop(float(linea.impuesto_linea))}</td>

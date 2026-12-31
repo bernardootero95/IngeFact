@@ -113,7 +113,7 @@ class FacturacionPlanService:
     def _crear_borrador(self, facturas: FacturaService, facturadora: Empresa, venta: VentaPaquete) -> Factura:
         comprador = self.db.get(Empresa, venta.empresa_id)
         cliente = self._obtener_o_crear_cliente(facturadora, comprador)
-        descripcion = descripcion_paquete(venta.max_documentos)
+        descripcion = descripcion_paquete(venta)
         producto = ProductoService(self.db).obtener_o_crear(
             facturadora.id,
             ItemFacturaExternaRequest(

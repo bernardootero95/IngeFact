@@ -298,10 +298,11 @@ class ExportacionService:
     def _productos(self, empresa_id: uuid.UUID) -> Hoja:
         return Hoja(
             "Productos",
-            ("Tipo", "Código", "Nombre", "Descripción", "Precio", "Unidad", "Tributo", "Tarifa (%)", "Estado"),
+            ("Tipo", "Código", "Nombre", "Descripción", "Precio", "Unidad", "Tributo", "Tarifa (%)",
+             "Estado", "Código de barras"),
             (
                 (p.tipo, p.codigo, p.nombre, p.descripcion, p.precio, p.unidad_medida, p.tributo,
-                 p.tarifa_impuesto, _estado(p.estado))
+                 p.tarifa_impuesto, _estado(p.estado), p.codigo_barras)
                 for p in self._vigentes(Producto, empresa_id, orden=Producto.nombre)
             ),
         )

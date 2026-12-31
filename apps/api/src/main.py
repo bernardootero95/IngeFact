@@ -14,6 +14,7 @@ from src.presentation.dependencias_plan import bloquear_escritura_con_plan_venci
 from src.presentation.routes import (
     admin_api_keys,
     admin_conciliacion,
+    admin_punto_venta,
     auth,
     configuracion,
     dashboard,
@@ -22,6 +23,7 @@ from src.presentation.routes import (
     external_facturas,
     external_productos,
     reference_tables,
+    tenant_cajas,
     tenant_clientes,
     tenant_cotizaciones,
     tenant_dashboard,
@@ -82,6 +84,7 @@ app.include_router(admin_api_keys.router)
 app.include_router(empresas.router)
 app.include_router(dashboard.router)
 app.include_router(admin_conciliacion.router)
+app.include_router(admin_punto_venta.router)
 app.include_router(configuracion.router)
 app.include_router(usuarios_admin.router)
 app.include_router(reference_tables.public_router)
@@ -92,6 +95,7 @@ app.include_router(tenant_empresa.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_exportacion.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_dashboard.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_habilitacion.router, dependencies=PLAN_NO_VENCIDO)
+app.include_router(tenant_cajas.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_resolucion.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_resolucion_documento_soporte.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_clientes.router, dependencies=PLAN_NO_VENCIDO)
