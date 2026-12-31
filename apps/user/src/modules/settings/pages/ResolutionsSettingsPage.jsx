@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
@@ -28,6 +29,12 @@ export default function ResolutionsSettingsPage() {
   const requestedTab = searchParams.get("tab");
   const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : DEFAULT_TAB;
 
+  // En pantallas angostas las pestañas se desplazan: que la activa siempre se vea.
+  const activeTabRef = useRef(null);
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeTab]);
+
   const selectTab = (tabId) => {
     setSearchParams(tabId === DEFAULT_TAB ? {} : { tab: tabId }, { replace: true });
   };
@@ -53,6 +60,7 @@ export default function ResolutionsSettingsPage() {
               return (
                 <button
                   key={tab.id}
+                  ref={selected ? activeTabRef : undefined}
                   type="button"
                   role="tab"
                   id={`tab-${tab.id}`}

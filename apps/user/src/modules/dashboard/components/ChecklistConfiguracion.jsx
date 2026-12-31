@@ -54,12 +54,15 @@ export default function ChecklistConfiguracion({ pasos, guardando, error, onOmit
         <Contador pasos={pasos} />
       </div>
 
-      <SoloAceptacion
-        pendientes={pasosOmitiblesPendientes(pasos)}
-        ocupado={ocupado}
-        guardando={guardando === "varios"}
-        onOmitirVarios={onOmitirVarios}
-      />
+      {/* Quien tiene Punto de venta va a vender: no se le ofrece saltarse la facturación. */}
+      {!pasos.some((p) => p.id === "resolucion_caja") && (
+        <SoloAceptacion
+          pendientes={pasosOmitiblesPendientes(pasos)}
+          ocupado={ocupado}
+          guardando={guardando === "varios"}
+          onOmitirVarios={onOmitirVarios}
+        />
+      )}
 
       {error && (
         <p role="alert" className="mt-3 text-sm text-fiscal-danger">

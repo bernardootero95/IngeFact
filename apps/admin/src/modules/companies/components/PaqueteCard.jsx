@@ -109,7 +109,7 @@ export default function PaqueteCard({ empresaId, producto, paquete, ventas, comi
             size="sm"
           >
             {ACCIONES[accion].boton}
-            <span className="sr-only"> de {NOMBRE_PRODUCTO[producto]}</span>
+            <span className="sr-only"> · {NOMBRE_PRODUCTO[producto]}</span>
           </Button>
         ))}
       </div>

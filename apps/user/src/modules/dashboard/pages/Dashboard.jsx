@@ -6,7 +6,7 @@ import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
 import AvisoPlanBanner from "../../plan/components/AvisoPlanBanner";
-import { DOCUMENTOS, avisosDePlan, productosDe } from "../../plan/planEstado";
+import { DOCUMENTOS, avisosDePlan, productosDe, soloPuntoVenta } from "../../plan/planEstado";
 import KpiCard from "../components/KpiCard";
 import ConsumoPlanCard from "../components/ConsumoPlanCard";
 import AccesosRapidos from "../components/AccesosRapidos";
@@ -145,7 +145,7 @@ export default function Dashboard() {
                   <ConsumoPlanCard key={producto} empresa={empresa} producto={producto} />
                 ))}
                 <div className={productos.length > 1 ? "md:col-span-2" : "lg:col-span-2"}>
-                  <AccesosRapidos />
+                  <AccesosRapidos sinDocumentos={soloPuntoVenta(empresa)} />
                 </div>
               </div>
 

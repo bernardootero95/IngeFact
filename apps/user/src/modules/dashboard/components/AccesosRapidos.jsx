@@ -5,6 +5,7 @@ const ACCESOS = [
     titulo: "Nueva factura",
     ayuda: "Emite una factura electrónica",
     ruta: "/invoices/new",
+    soloDocumentos: true,
     icono: "M9 12h6m-3-3v6m5 6H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
   },
   {
@@ -23,12 +24,15 @@ const ACCESOS = [
     titulo: "Documento soporte",
     ayuda: "Compras a no obligados a facturar",
     ruta: "/support-documents/new",
+    soloDocumentos: true,
     icono: "M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
   },
 ];
 
-/** Atajos a las acciones más usadas. La nota crédito parte de una factura, por eso va al listado. */
-export default function AccesosRapidos() {
+/** Atajos a las acciones más usadas. La nota crédito parte de una factura, por eso va al listado.
+ * `sinDocumentos`: la empresa solo tiene Punto de venta y no emite desde la oficina. */
+export default function AccesosRapidos({ sinDocumentos = false }) {
+  const accesos = ACCESOS.filter((acceso) => !(sinDocumentos && acceso.soloDocumentos));
   return (
     <section
       aria-labelledby="accesos-titulo"
@@ -38,7 +42,7 @@ export default function AccesosRapidos() {
         Accesos rápidos
       </h3>
       <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {ACCESOS.map((acceso) => (
+        {accesos.map((acceso) => (
           <li key={acceso.ruta}>
             <Link
               to={acceso.ruta}

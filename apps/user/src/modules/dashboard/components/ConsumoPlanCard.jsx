@@ -1,6 +1,6 @@
 import { Button } from "@ingefact/ui";
 import { WhatsAppIcon } from "../../plan/components/iconos";
-import { DOCUMENTOS, PUNTO_VENTA, avisosDePlan, enlaceCompraPaquete, formatoFecha } from "../../plan/planEstado";
+import { DOCUMENTOS, PUNTO_VENTA, DIAS_AVISO_VENCIMIENTO, avisosDePlan, enlaceCompraPaquete, formatoFecha } from "../../plan/planEstado";
 import { consumoPlan, textoDiasPlan } from "../dashboardResumen";
 
 const BARRA_POR_TONO = {
@@ -22,6 +22,8 @@ export default function ConsumoPlanCard({ empresa, producto = DOCUMENTOS }) {
   // Si hay algo que avisar de este paquete, el botón ofrece lo mismo que el aviso.
   const aviso = avisosDePlan(empresa).find((a) => a.producto === producto);
   const accionNormal = esPuntoVenta ? "Renovar plan" : "Renovar paquete";
+  // La fecha se resalta solo si está cerca, no porque queden pocos documentos.
+  const tonoDias = consumo?.diasParaVencer <= DIAS_AVISO_VENCIMIENTO ? consumo.tono : "normal";
   const tituloId = `consumo-${producto}`;
 
   return (
@@ -64,7 +66,7 @@ export default function ConsumoPlanCard({ empresa, producto = DOCUMENTOS }) {
             </p>
           )}
 
-          <p className={`mt-1 text-sm font-medium ${TEXTO_DIAS_POR_TONO[consumo.tono]}`}>
+          <p className={`mt-1 text-sm font-medium ${TEXTO_DIAS_POR_TONO[tonoDias]}`}>
             {textoDiasPlan(consumo.diasParaVencer)}
             <span className="font-normal text-neutralCustom-500"> · hasta el {formatoFecha(consumo.fechaFin)}</span>
           </p>
