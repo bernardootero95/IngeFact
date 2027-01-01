@@ -62,6 +62,8 @@ def descripcion_movimiento(movimiento: MovimientoInventario) -> str:
 
 
 def numero_documento(movimiento: MovimientoInventario) -> str | None:
+    if movimiento.compra:
+        return movimiento.compra.numero or "Sin número"
     documento = movimiento.nota_credito or movimiento.factura
     return documento.numero_completo if documento else None
 
@@ -136,6 +138,7 @@ class InventarioService:
                 selectinload(MovimientoInventario.consumos).selectinload(ConsumoLote.lote),
                 selectinload(MovimientoInventario.factura),
                 selectinload(MovimientoInventario.nota_credito),
+                selectinload(MovimientoInventario.compra),
                 selectinload(MovimientoInventario.usuario),
             )
             .order_by(MovimientoInventario.orden.desc())
@@ -172,7 +175,7 @@ class InventarioService:
         """Empieza a contar las existencias de esos productos (sin commit).
         Con el producto bloqueado, para que dos pestañas no lo inicien dos veces."""
         ids = sorted(producto_id for producto_id, _ in productos)
-        self.db.execute(select(Producto.id).where(Producto.id.in_(ids)).order_by(Producto.id).with_for_update())
+        self.db.execute(select(Producto.id).where(Producto.id.in_(ids)).order_by(Producto.id).with_for_update(key_share=True))
         anteriores = {
             e.producto_id: e
             for e in self.db.execute(
@@ -375,6 +378,7 @@ class InventarioService:
             ],
             factura_id=m.factura_id,
             nota_credito_id=m.nota_credito_id,
+            compra_id=m.compra_id,
             documento=numero_documento(m),
             usuario=m.usuario.email if m.usuario else None,
         )

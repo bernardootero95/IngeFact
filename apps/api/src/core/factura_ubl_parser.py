@@ -9,6 +9,7 @@ BD ni red, para poder probarla con XML fijos.
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 NS = {
     "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
@@ -37,6 +38,33 @@ class ResumenFacturaUbl:
     proveedor_nit: str
     adquiriente_nit: str | None
     total: float
+
+
+@dataclass(frozen=True)
+class LineaFacturaUbl:
+    descripcion: str
+    codigo: str | None
+    codigo_barras: str | None
+    cantidad: Decimal
+    # Sin impuestos y ya con los descuentos de la linea.
+    subtotal: Decimal
+    tarifa_iva: Decimal
+    iva: Decimal
+    otros_impuestos: Decimal
+
+
+@dataclass(frozen=True)
+class DetalleFacturaUbl:
+    moneda: str
+    # De toda la factura, no de una linea.
+    descuento: Decimal
+    cargos: Decimal
+    lineas: list[LineaFacturaUbl]
+
+
+# Codigos DIAN: 01 es IVA; 010 es el estandar GTIN (codigo de barras).
+TRIBUTO_IVA = "01"
+ESTANDAR_GTIN = "010"
 
 
 def _texto(nodo: ET.Element | None, ruta: str) -> str | None:
@@ -75,11 +103,15 @@ def _parte(invoice: ET.Element, grupo: str) -> ET.Element | None:
     return invoice.find(f"cac:{grupo}/cac:Party", NS)
 
 
-def parsear_factura_ubl(xml: bytes | str) -> ResumenFacturaUbl:
+def _leer_invoice(xml: bytes | str) -> ET.Element:
     try:
-        invoice = _extraer_invoice(ET.fromstring(xml))
+        return _extraer_invoice(ET.fromstring(xml))
     except ET.ParseError as exc:
         raise FacturaUblInvalida("No se pudo leer el XML de la factura.") from exc
+
+
+def parsear_factura_ubl(xml: bytes | str) -> ResumenFacturaUbl:
+    invoice = _leer_invoice(xml)
 
     numero = _texto(invoice, "cbc:ID")
     fecha = _fecha(_texto(invoice, "cbc:IssueDate"))
@@ -105,4 +137,62 @@ def parsear_factura_ubl(xml: bytes | str) -> ResumenFacturaUbl:
         proveedor_nit=proveedor_nit,
         adquiriente_nit=_texto(adquiriente, "cac:PartyTaxScheme/cbc:CompanyID"),
         total=float(total),
+    )
+
+
+def _decimal(valor: str | None) -> Decimal:
+    try:
+        numero = Decimal(valor or "0")
+    except InvalidOperation as exc:
+        raise FacturaUblInvalida("El XML de la factura trae un valor que no se puede leer.") from exc
+    if not numero.is_finite() or numero < 0:
+        raise FacturaUblInvalida("El XML de la factura trae un valor que no se puede leer.")
+    return numero
+
+
+def _impuestos(linea: ET.Element) -> tuple[Decimal, Decimal, Decimal]:
+    """(tarifa de IVA, IVA, los demas impuestos) de una linea."""
+    tarifa = iva = otros = Decimal(0)
+    for subtotal in linea.findall("cac:TaxTotal/cac:TaxSubtotal", NS):
+        valor = _decimal(_texto(subtotal, "cbc:TaxAmount"))
+        if _texto(subtotal, "cac:TaxCategory/cac:TaxScheme/cbc:ID") == TRIBUTO_IVA:
+            iva += valor
+            tarifa = max(tarifa, _decimal(_texto(subtotal, "cac:TaxCategory/cbc:Percent")))
+        else:
+            otros += valor
+    return tarifa, iva, otros
+
+
+def _linea(nodo: ET.Element) -> LineaFacturaUbl:
+    estandar = nodo.find("cac:Item/cac:StandardItemIdentification/cbc:ID", NS)
+    es_gtin = estandar is not None and estandar.get("schemeID") == ESTANDAR_GTIN
+    tarifa, iva, otros = _impuestos(nodo)
+    return LineaFacturaUbl(
+        descripcion=_texto(nodo, "cac:Item/cbc:Description") or "Sin descripción",
+        codigo=_texto(nodo, "cac:Item/cac:SellersItemIdentification/cbc:ID"),
+        codigo_barras=(estandar.text or "").strip() or None if es_gtin else None,
+        cantidad=_decimal(_texto(nodo, "cbc:InvoicedQuantity")),
+        subtotal=_decimal(_texto(nodo, "cbc:LineExtensionAmount")),
+        tarifa_iva=tarifa,
+        iva=iva,
+        otros_impuestos=otros,
+    )
+
+
+def parsear_detalle_ubl(xml: bytes | str) -> DetalleFacturaUbl:
+    """Las lineas de la factura, para registrarla como compra."""
+    invoice = _leer_invoice(xml)
+    descuento = cargos = Decimal(0)
+    for ajuste in invoice.findall("cac:AllowanceCharge", NS):
+        valor = _decimal(_texto(ajuste, "cbc:Amount"))
+        if _texto(ajuste, "cbc:ChargeIndicator") == "true":
+            cargos += valor
+        else:
+            descuento += valor
+    lineas = [_linea(nodo) for nodo in invoice.findall("cac:InvoiceLine", NS)]
+    return DetalleFacturaUbl(
+        moneda=_texto(invoice, "cbc:DocumentCurrencyCode") or "COP",
+        descuento=descuento,
+        cargos=cargos,
+        lineas=[linea for linea in lineas if linea.cantidad > 0],
     )

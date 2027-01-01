@@ -17,7 +17,7 @@ export function AvisoSoloLectura() {
   return (
     <p className="mb-4 p-3 bg-amber-50 border border-amber-300 text-amber-700 text-sm rounded-brand-md">
       Tu plan de Punto de venta venció. Puedes consultar tu inventario y tus facturas lo siguen descontando, pero para
-      registrar ajustes debes renovarlo.
+      registrar compras o ajustes debes renovarlo.
     </p>
   );
 }

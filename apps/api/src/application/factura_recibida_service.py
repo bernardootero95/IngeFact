@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from src.application.consulta_factura_dian import MENSAJE_ALEGRA_NO_RESPONDE, consultar_factura_dian
 from src.application.envio_exclusivo import envio_exclusivo
 from src.application.suscripcion_service import (
     revisar_alerta_cuota_sin_romper,
@@ -18,9 +19,7 @@ from src.core.alegra_errors import map_alegra_error, map_government_response
 from src.core.factura_ubl_parser import (
     FORMA_PAGO_CREDITO,
     FORMA_PAGO_LABELS,
-    FacturaUblInvalida,
     ResumenFacturaUbl,
-    parsear_factura_ubl,
 )
 from src.core.reporte_dian_parser import ReporteDianInvalido, parsear_reporte_dian
 from src.domain.factura_recibida import (
@@ -57,9 +56,6 @@ from src.infrastructure.db.models import Empresa, EventoReceptor, FacturaRecibid
 
 logger = logging.getLogger(__name__)
 
-MENSAJE_ALEGRA_NO_RESPONDE = (
-    "El servicio de facturación electrónica no está respondiendo en este momento. Intenta de nuevo en unos minutos."
-)
 MENSAJE_ORDEN_GENERICO = "Ese evento no se puede registrar en el estado actual de la factura."
 MENSAJE_ACEPTADA_TACITA = (
     "Esta factura ya quedó aceptada tácitamente: pasaron los 3 días hábiles para aceptarla o rechazarla."
@@ -116,32 +112,10 @@ class FacturaRecibidaService:
     def _consultar_dian(self, cufe: str) -> tuple[dict, ResumenFacturaUbl]:
         """Pide a Alegra el documento que la DIAN tiene para ese CUFE y lee
         su XML. Devuelve la respuesta cruda (para el XML) y el resumen."""
-        try:
-            respuesta = self._alegra_client.get_document_by_track_id(cufe)
-        except AlegraApiError as exc:
-            if exc.status_code == 404:
-                raise HTTPException(
-                    status.HTTP_404_NOT_FOUND, "La DIAN no tiene registrada ninguna factura con ese CUFE."
-                ) from exc
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, map_alegra_error(exc.status_code, exc.body)) from exc
-        except AlegraTransientError as exc:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, MENSAJE_ALEGRA_NO_RESPONDE) from exc
-
-        if respuesta.get("dianStatus") != "AUTHORIZED":
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "Esa factura no está autorizada por la DIAN, no se le pueden registrar eventos.",
-            )
-        contenido = (respuesta.get("xmlDocument") or {}).get("content")
-        if not contenido:
-            raise HTTPException(
-                status.HTTP_502_BAD_GATEWAY, "La DIAN no devolvió el XML de la factura. Intenta de nuevo en unos minutos."
-            )
-        try:
-            resumen = parsear_factura_ubl(base64.b64decode(contenido))
-        except (FacturaUblInvalida, ValueError) as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-        return respuesta, resumen
+        factura = consultar_factura_dian(
+            self._alegra_client, cufe, no_autorizada="no se le pueden registrar eventos"
+        )
+        return factura.respuesta, factura.resumen
 
     def _motivo_bloqueo(self, empresa: Empresa, cufe: str, resumen: ResumenFacturaUbl) -> str | None:
         if resumen.forma_pago != FORMA_PAGO_CREDITO:

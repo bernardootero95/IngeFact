@@ -69,6 +69,8 @@ class MovimientoInventario(Base):
             postgresql_where=text("nota_credito_linea_id IS NULL"),
         ),
         Index("uq_movimientos_inventario_nota_linea", "nota_credito_linea_id", unique=True),
+        # Una linea de compra entra una vez y, si se anula, sale una vez.
+        Index("uq_movimientos_inventario_compra_linea", "compra_linea_id", "tipo", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -93,12 +95,15 @@ class MovimientoInventario(Base):
     nota_credito_linea_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("nota_credito_lineas.id", ondelete="CASCADE")
     )
+    compra_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("compras.id", ondelete="CASCADE"), index=True)
+    compra_linea_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("compra_lineas.id", ondelete="CASCADE"))
     usuario_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("usuarios_empresas.id", ondelete="SET NULL"))
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     consumos: Mapped[list["ConsumoLote"]] = relationship(back_populates="movimiento", order_by="ConsumoLote.orden")
     factura: Mapped["Factura | None"] = relationship()  # noqa: F821
     nota_credito: Mapped["NotaCredito | None"] = relationship()  # noqa: F821
+    compra: Mapped["Compra | None"] = relationship()  # noqa: F821
     usuario: Mapped["UsuarioEmpresa | None"] = relationship()  # noqa: F821
 
 
@@ -124,6 +129,8 @@ class LoteInventario(Base):
     # Lo que queda.
     cantidad: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
     costo_unitario: Mapped[Decimal] = mapped_column(Numeric(16, 4), nullable=False)
+    # Su compra se anulo: nunca entro.
+    anulado: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

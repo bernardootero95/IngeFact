@@ -24,6 +24,8 @@ from src.domain.cotizacion import estado_visible
 from src.domain.factura_recibida import ORIGEN_INGEFACT, TIPO_EVENTO_LABELS
 from src.infrastructure.db.models import (
     Cliente,
+    Compra,
+    CompraLinea,
     Cotizacion,
     DocumentoSoporte,
     Empleado,
@@ -110,7 +112,7 @@ class ExportacionService:
             self._empleados,
             self._productos,
         )
-        return [construir(empresa_id) for construir in constructores] + self._inventario(empresa_id)
+        return [construir(empresa_id) for construir in constructores] + self._inventario(empresa_id) + self._compras(empresa_id)
 
     def _vigentes(self, modelo, empresa_id: uuid.UUID, *opciones, orden=None) -> list:
         query = select(modelo).where(modelo.empresa_id == empresa_id, modelo.eliminado.is_(None))
@@ -325,6 +327,7 @@ class ExportacionService:
             .options(
                 selectinload(MovimientoInventario.factura),
                 selectinload(MovimientoInventario.nota_credito),
+                selectinload(MovimientoInventario.compra),
                 selectinload(MovimientoInventario.usuario),
             )
             .order_by(MovimientoInventario.orden)
@@ -347,6 +350,32 @@ class ExportacionService:
                     for m, p in movimientos
                 ),
             ),
+        ]
+
+    def _compras(self, empresa_id: uuid.UUID) -> list[Hoja]:
+        filas = self.db.execute(
+            select(Compra, CompraLinea, Producto)
+            .join(CompraLinea, CompraLinea.compra_id == Compra.id)
+            .outerjoin(Producto, Producto.id == CompraLinea.producto_id)
+            .where(Compra.empresa_id == empresa_id)
+            .order_by(Compra.fecha, Compra.creado, CompraLinea.posicion)
+        ).all()
+        if not filas:
+            return []
+        return [
+            Hoja(
+                "Compras",
+                ("Fecha", "Número", "Estado", "Proveedor", "NIT", "CUFE", "Descripción", "Código", "Producto",
+                 "Cantidad", "Unidades por empaque", "Subtotal", "IVA", "Otros impuestos",
+                 "Precio por unidad sin IVA", "Costo por unidad"),
+                (
+                    (c.fecha, c.numero, c.estado.capitalize(), c.proveedor_nombre, c.proveedor_nit, c.cufe,
+                     linea.descripcion, p.codigo if p else "", p.nombre if p else "", linea.cantidad,
+                     linea.unidades_por_empaque, linea.subtotal, linea.iva, linea.otros_impuestos,
+                     linea.precio_unitario, linea.costo_unitario)
+                    for c, linea, p in filas
+                ),
+            )
         ]
 
     # --- Escritura ----------------------------------------------------------

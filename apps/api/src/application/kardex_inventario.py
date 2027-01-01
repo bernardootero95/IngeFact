@@ -118,6 +118,52 @@ class KardexInventario:
         self.db.flush()
         return movimiento
 
+    def anular_entrada(self, existencia: Existencia, entrada: MovimientoInventario, **datos) -> MovimientoInventario:
+        """Deshace una entrada como si nunca hubiera llegado. Lo que ya salio
+        de ella toma el costo de otros lotes disponibles o, si no alcanzan,
+        queda provisional hasta la siguiente entrada."""
+        lote = self.db.execute(
+            select(LoteInventario)
+            .where(LoteInventario.movimiento_id == entrada.id)
+            .execution_options(populate_existing=True)
+        ).scalar_one()
+        movimiento = self._movimiento(existencia, -lote.cantidad_inicial, entrada.costo_total, **datos)
+        lote.cantidad = CERO
+        lote.anulado = True
+        self.db.flush()
+        vigente = self.db.execute(
+            select(LoteInventario.costo_unitario)
+            .where(LoteInventario.producto_id == existencia.producto_id, LoteInventario.anulado.is_(False))
+            .order_by(LoteInventario.orden.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+        if vigente is not None:
+            existencia.ultimo_costo = vigente
+        self._soltar(existencia, lote)
+        return movimiento
+
+    def _soltar(self, existencia: Existencia, lote: LoteInventario) -> None:
+        consumos = self.db.execute(
+            select(ConsumoLote)
+            .where(ConsumoLote.lote_id == lote.id, ConsumoLote.cantidad > ConsumoLote.devuelta)
+            .execution_options(populate_existing=True)
+        ).scalars().all()
+        for consumo in consumos:
+            consumo.lote_id = None
+            consumo.costo_unitario = existencia.ultimo_costo
+        self.db.flush()
+        for movimiento_id in {c.movimiento_id for c in consumos}:
+            self._recalcular_costo(movimiento_id)
+        disponibles = self.db.execute(
+            select(LoteInventario)
+            .where(LoteInventario.producto_id == existencia.producto_id, LoteInventario.cantidad > 0)
+            .order_by(LoteInventario.orden)
+            .execution_options(populate_existing=True)
+        ).scalars().all()
+        for disponible in disponibles:
+            cantidad, disponible.cantidad = disponible.cantidad, CERO
+            self._ubicar(disponible, cantidad)
+
     # --- Internos ------------------------------------------------------------
 
     def _movimiento(self, existencia: Existencia, cantidad: Decimal, costo: Decimal, **datos) -> MovimientoInventario:

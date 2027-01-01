@@ -227,3 +227,16 @@ export {
   revisarImportacionInventario,
   importarInventario,
 } from "./services/inventario.js";
+export {
+  listCompras,
+  getCompra,
+  crearCompra,
+  actualizarCompra,
+  crearCompraPorCufe,
+  asignarProductosCompra,
+  eliminarCompra,
+  confirmarCompra,
+  anularCompra,
+  consultarPreciosAnteriores,
+  getPreciosProducto,
+} from "./services/compras.js";
