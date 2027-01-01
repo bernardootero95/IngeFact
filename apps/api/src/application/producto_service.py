@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from src.domain.factura_externa import ItemFacturaExternaRequest
 from src.domain.producto import ActualizarProductoRequest, CrearProductoRequest
-from src.infrastructure.db.models import Producto
+from src.infrastructure.db.models import Existencia, Producto
 
 
 class ProductoService:
@@ -78,6 +78,16 @@ class ProductoService:
                 status.HTTP_409_CONFLICT, f"Ese código de barras ya lo tiene el producto «{repetido.nombre}»."
             )
 
+    def _exigir_sin_existencias(self, producto_id: uuid.UUID) -> None:
+        maneja = self.db.execute(
+            select(Existencia.producto_id).where(Existencia.producto_id == producto_id, Existencia.activa)
+        ).first()
+        if maneja:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Este producto maneja existencias y un servicio no puede. Primero deja de controlarlo en Inventario.",
+            )
+
     def crear(self, empresa_id: uuid.UUID, data: CrearProductoRequest) -> Producto:
         self._validar_codigo_unico(empresa_id, data.codigo)
         self._validar_codigo_barras_unico(empresa_id, data.codigo_barras)
@@ -92,6 +102,8 @@ class ProductoService:
         producto = self.obtener(empresa_id, producto_id)
         self._validar_codigo_unico(empresa_id, data.codigo, excluir_id=producto_id)
         self._validar_codigo_barras_unico(empresa_id, data.codigo_barras, excluir_id=producto_id)
+        if data.tipo == "servicio":
+            self._exigir_sin_existencias(producto_id)
 
         # Un cliente que no conoce el campo (la API externa) no lo borra al editar.
         campos = data.model_dump()

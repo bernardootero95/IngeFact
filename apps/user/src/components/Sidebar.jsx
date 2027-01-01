@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { SidebarShell } from "@ingefact/ui";
 import { useCurrentEmpresa } from "../context/useCurrentEmpresa";
 import { useAuthStore } from "../modules/auth/store/authStore";
+import { PUNTO_VENTA, paqueteDe } from "../modules/plan/planEstado";
 import logo from "../assets/logo 2.png";
 
 const navItems = [
@@ -87,6 +88,25 @@ const navItems = [
   },
 ];
 
+const INVENTARIO = {
+  name: "Inventario",
+  path: "/inventory",
+  icon: (
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"
+    />
+  ),
+};
+
+/** Inventario viene con el paquete de Punto de venta: va después del catálogo. */
+function navItemsDe(empresa) {
+  if (!paqueteDe(empresa, PUNTO_VENTA)) return navItems;
+  return navItems.flatMap((item) => (item.path === "/products" ? [item, INVENTARIO] : [item]));
+}
+
 export default function Sidebar() {
   const navigate = useNavigate();
   const { empresa, loading } = useCurrentEmpresa();
@@ -105,7 +125,7 @@ export default function Sidebar() {
     <SidebarShell
       logo={logo}
       headerLabel={companyName}
-      navItems={navItems}
+      navItems={navItemsDe(empresa)}
       footerLabel={profile?.email || "Cargando..."}
       roleBadge="Facturador"
       onLogout={handleLogout}

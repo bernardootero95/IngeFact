@@ -32,6 +32,7 @@ from src.application.documento_soporte_service import (
     notificar_documento_soporte_aceptado,
 )
 from src.application.factura_service import aplicar_estado_legal_factura, notificar_factura_aceptada
+from src.application.inventario_documentos import InventarioDocumentos
 from src.application.nomina_service import aplicar_estado_legal_nomina
 from src.application.nota_credito_service import NotaCreditoService, aplicar_estado_legal_nota_credito
 from src.application.nota_debito_service import aplicar_estado_legal_nota_debito
@@ -48,7 +49,11 @@ ANTIGUEDAD_MINIMA = timedelta(minutes=10)
 ESTADOS_ACEPTADO = ("aceptada", "aceptado")
 
 
-def _revisar_anulacion_factura(db: Session, nota: NotaCredito) -> None:
+def _descontar_existencias(db: Session, factura: Factura) -> None:
+    InventarioDocumentos(db).al_aceptar_factura(factura)
+
+
+def _al_aceptar_nota_credito(db: Session, nota: NotaCredito) -> None:
     """Una Nota Credito aceptada puede dejar la factura completamente
     acreditada (= anulada), mismo paso que NotaCreditoService.enviar y el
     webhook. flush para que disponibilidad_lineas (SQL) vea esta nota ya
@@ -56,6 +61,7 @@ def _revisar_anulacion_factura(db: Session, nota: NotaCredito) -> None:
     db.flush()
     NotaCreditoService(db).revisar_anulacion(nota.factura)
     db.add(nota.factura)
+    InventarioDocumentos(db).al_aceptar_nota(nota)
 
 
 @dataclass(frozen=True)
@@ -84,6 +90,7 @@ TIPOS_DOCUMENTO: tuple[TipoDocumento, ...] = (
         claves_respuesta=("invoice",),
         consultar=lambda alegra, id_: alegra.get_invoice(id_),
         aplicar=aplicar_estado_legal_factura,
+        al_aceptar=_descontar_existencias,
         notificar=notificar_factura_aceptada,
     ),
     TipoDocumento(
@@ -94,7 +101,7 @@ TIPOS_DOCUMENTO: tuple[TipoDocumento, ...] = (
         claves_respuesta=("creditNote",),
         consultar=lambda alegra, id_: alegra.get_credit_note(id_),
         aplicar=aplicar_estado_legal_nota_credito,
-        al_aceptar=_revisar_anulacion_factura,
+        al_aceptar=_al_aceptar_nota_credito,
     ),
     TipoDocumento(
         nombre="notas_debito",
@@ -271,4 +278,5 @@ def reconciliar_documentos_enviados(
     # notificacion propia y el caso notificar_clientes=False.
     for empresa_con_aceptados in empresas_con_aceptados:
         revisar_alerta_cuota_sin_romper(db, empresa_con_aceptados)
+    InventarioDocumentos(db).completar_pendientes(empresa_id)
     return resultados

@@ -13,6 +13,7 @@ from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.factura_service import _construir_customer_alegra, _construir_pago
 from src.application.habilitacion_dian_service import HabilitacionDianService
+from src.application.inventario_documentos import InventarioDocumentos
 from src.application.suscripcion_service import (
     producto_de_factura,
     revisar_alerta_cuota_por_empresa,
@@ -393,6 +394,7 @@ class NotaCreditoService:
         if nota.estado == "aceptada":
             self.revisar_anulacion(factura)
             self.db.add(factura)
+            InventarioDocumentos(self.db).al_aceptar_nota(nota)
 
         self.db.commit()
         self.db.refresh(nota)

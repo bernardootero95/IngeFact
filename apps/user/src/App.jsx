@@ -10,6 +10,11 @@ import ResetPassword from "./modules/auth/pages/ResetPassword";
 import ChangePasswordPage from "./modules/auth/pages/ChangePasswordPage";
 import AcceptTermsPage from "./modules/auth/pages/AcceptTermsPage";
 import Dashboard from "./modules/dashboard/pages/Dashboard";
+import InventoryPage from "./modules/inventory/pages/InventoryPage";
+import InventoryImportPage from "./modules/inventory/pages/InventoryImportPage";
+import InventorySettingsPage from "./modules/inventory/pages/InventorySettingsPage";
+import InventoryProductPage from "./modules/inventory/pages/InventoryProductPage";
+import InventoryAdjustPage from "./modules/inventory/pages/InventoryAdjustPage";
 import QuotesListPage from "./modules/quotes/pages/QuotesListPage";
 import QuoteFormPage from "./modules/quotes/pages/QuoteFormPage";
 import QuoteDetailPage from "./modules/quotes/pages/QuoteDetailPage";
@@ -550,6 +555,51 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ProductFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory"
+          element={
+            <ProtectedRoute>
+              <InventoryPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory/import"
+          element={
+            <ProtectedRoute>
+              <InventoryImportPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory/settings"
+          element={
+            <ProtectedRoute>
+              <InventorySettingsPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory/:id"
+          element={
+            <ProtectedRoute>
+              <InventoryProductPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory/:id/adjust"
+          element={
+            <ProtectedRoute>
+              <InventoryAdjustPage />
             </ProtectedRoute>
           }
         />

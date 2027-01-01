@@ -18,6 +18,7 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from src.application.inventario_service import descripcion_movimiento, numero_documento
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
 from src.domain.cotizacion import estado_visible
 from src.domain.factura_recibida import ORIGEN_INGEFACT, TIPO_EVENTO_LABELS
@@ -27,8 +28,10 @@ from src.infrastructure.db.models import (
     DocumentoSoporte,
     Empleado,
     EventoReceptor,
+    Existencia,
     Factura,
     FacturaRecibida,
+    MovimientoInventario,
     Nomina,
     NotaCredito,
     NotaDebito,
@@ -107,7 +110,7 @@ class ExportacionService:
             self._empleados,
             self._productos,
         )
-        return [construir(empresa_id) for construir in constructores]
+        return [construir(empresa_id) for construir in constructores] + self._inventario(empresa_id)
 
     def _vigentes(self, modelo, empresa_id: uuid.UUID, *opciones, orden=None) -> list:
         query = select(modelo).where(modelo.empresa_id == empresa_id, modelo.eliminado.is_(None))
@@ -306,6 +309,45 @@ class ExportacionService:
                 for p in self._vigentes(Producto, empresa_id, orden=Producto.nombre)
             ),
         )
+
+    def _inventario(self, empresa_id: uuid.UUID) -> list[Hoja]:
+        """Solo si la empresa maneja existencias (viene con Punto de venta)."""
+        existencias = self.db.execute(
+            select(Existencia, Producto)
+            .join(Producto, Producto.id == Existencia.producto_id)
+            .where(Existencia.empresa_id == empresa_id, Existencia.activa, Producto.eliminado.is_(None))
+            .order_by(Producto.nombre)
+        ).all()
+        movimientos = self.db.execute(
+            select(MovimientoInventario, Producto)
+            .join(Producto, Producto.id == MovimientoInventario.producto_id)
+            .where(MovimientoInventario.empresa_id == empresa_id)
+            .options(
+                selectinload(MovimientoInventario.factura),
+                selectinload(MovimientoInventario.nota_credito),
+                selectinload(MovimientoInventario.usuario),
+            )
+            .order_by(MovimientoInventario.orden)
+        ).all()
+        if not existencias and not movimientos:
+            return []
+        return [
+            Hoja(
+                "Inventario",
+                ("Código", "Producto", "Unidad", "Existencia", "Existencia mínima", "Último costo"),
+                ((p.codigo, p.nombre, p.unidad_medida, e.cantidad, e.minima, e.ultimo_costo) for e, p in existencias),
+            ),
+            Hoja(
+                "Movimientos de inventario",
+                ("Fecha", "Código", "Producto", "Movimiento", "Documento", "Cantidad", "Saldo", "Costo total",
+                 "Nota", "Usuario"),
+                (
+                    (_fecha_hora(m.creado), p.codigo, p.nombre, descripcion_movimiento(m), numero_documento(m),
+                     m.cantidad, m.saldo, m.costo_total, m.nota, m.usuario.email if m.usuario else "")
+                    for m, p in movimientos
+                ),
+            ),
+        ]
 
     # --- Escritura ----------------------------------------------------------
 
