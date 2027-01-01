@@ -10,6 +10,10 @@ import ResetPassword from "./modules/auth/pages/ResetPassword";
 import ChangePasswordPage from "./modules/auth/pages/ChangePasswordPage";
 import AcceptTermsPage from "./modules/auth/pages/AcceptTermsPage";
 import Dashboard from "./modules/dashboard/pages/Dashboard";
+import PurchasesPage from "./modules/purchases/pages/PurchasesPage";
+import PurchaseCufePage from "./modules/purchases/pages/PurchaseCufePage";
+import PurchaseFormPage from "./modules/purchases/pages/PurchaseFormPage";
+import PurchaseDetailPage from "./modules/purchases/pages/PurchaseDetailPage";
 import InventoryPage from "./modules/inventory/pages/InventoryPage";
 import InventoryImportPage from "./modules/inventory/pages/InventoryImportPage";
 import InventorySettingsPage from "./modules/inventory/pages/InventorySettingsPage";
@@ -555,6 +559,51 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ProductFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/purchases"
+          element={
+            <ProtectedRoute>
+              <PurchasesPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/purchases/cufe"
+          element={
+            <ProtectedRoute>
+              <PurchaseCufePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/purchases/new"
+          element={
+            <ProtectedRoute>
+              <PurchaseFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/purchases/:id"
+          element={
+            <ProtectedRoute>
+              <PurchaseDetailPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/purchases/:id/edit"
+          element={
+            <ProtectedRoute>
+              <PurchaseFormPage />
             </ProtectedRoute>
           }
         />

@@ -93,14 +93,15 @@ export default function ProductFormPage() {
       } else {
         const defaultUnidad =
           unidadesMedida.find((u) => u.code === UNIDAD_MEDIDA_DEFAULT) || unidadesMedida[0];
-        setFormData({ ...emptyForm, unidad_medida: defaultUnidad?.code || "" });
+        // `prefill`: lo que ya se sabe del producto, por ejemplo de la factura del proveedor.
+        setFormData({ ...emptyForm, ...location.state?.prefill, unidad_medida: defaultUnidad?.code || "" });
       }
     } catch (error) {
       setLoadError(error.message);
     } finally {
       setLoading(false);
     }
-  }, [id, isEditing]);
+  }, [id, isEditing, location.state]);
 
   useEffect(() => {
     cargarDatos();

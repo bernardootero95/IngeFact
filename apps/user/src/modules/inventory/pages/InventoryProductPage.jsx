@@ -11,6 +11,7 @@ import MovimientosExistencia from "../components/MovimientosExistencia";
 import NivelBadge from "../components/NivelBadge";
 import { useExistencia } from "../components/useExistencia";
 import { useSoloLectura } from "../components/useSoloLectura";
+import PreciosProducto from "../../purchases/components/PreciosProducto";
 import { pesos } from "../inventario";
 
 const TARJETA = "bg-white border border-neutralCustom-100 rounded-brand-lg shadow-sm";
@@ -104,6 +105,10 @@ export default function InventoryProductPage() {
               </section>
             </div>
           )}
+          <section aria-labelledby="precios" className={TARJETA}>
+            <h3 id="precios" className="px-6 py-4 text-base font-semibold text-neutralCustom-800">Precios de compra</h3>
+            <PreciosProducto productoId={id} />
+          </section>
           <section aria-labelledby="historial" className={TARJETA}>
             <h3 id="historial" className="px-6 py-4 text-base font-semibold text-neutralCustom-800">Historial</h3>
             <MovimientosExistencia productoId={id} />
