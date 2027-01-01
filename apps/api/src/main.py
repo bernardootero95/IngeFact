@@ -25,6 +25,7 @@ from src.presentation.routes import (
     reference_tables,
     tenant_cajas,
     tenant_clientes,
+    tenant_compras,
     tenant_cotizaciones,
     tenant_dashboard,
     tenant_documentos_soporte,
@@ -106,6 +107,7 @@ app.include_router(tenant_documentos_soporte.router, dependencies=PLAN_NO_VENCID
 app.include_router(tenant_productos.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_impuestos.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_inventario.router, dependencies=PLAN_NO_VENCIDO)
+app.include_router(tenant_compras.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_cotizaciones.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_facturas.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_facturas_recibidas.router, dependencies=PLAN_NO_VENCIDO)

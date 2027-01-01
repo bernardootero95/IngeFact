@@ -13,7 +13,11 @@ TIPO_INICIAL = "inicial"
 TIPO_AJUSTE = "ajuste"
 TIPO_VENTA = "venta"
 TIPO_DEVOLUCION = "devolucion"
-TIPOS_MOVIMIENTO = (TIPO_INICIAL, TIPO_AJUSTE, TIPO_VENTA, TIPO_DEVOLUCION)
+TIPO_COMPRA = "compra"
+TIPO_ANULACION_COMPRA = "anulacion_compra"
+TIPOS_MOVIMIENTO = (
+    TIPO_INICIAL, TIPO_AJUSTE, TIPO_VENTA, TIPO_DEVOLUCION, TIPO_COMPRA, TIPO_ANULACION_COMPRA,
+)
 
 MOTIVO_CONTEO = "conteo"
 MOTIVO_ENTRADA = "entrada"
@@ -39,6 +43,8 @@ TIPO_LABELS = {
     TIPO_AJUSTE: "Ajuste",
     TIPO_VENTA: "Venta",
     TIPO_DEVOLUCION: "Devolución de venta",
+    TIPO_COMPRA: "Compra",
+    TIPO_ANULACION_COMPRA: "Anulación de compra",
 }
 
 MAX_CANTIDAD = Decimal("9999999999")
@@ -170,6 +176,7 @@ class MovimientoResponse(BaseModel):
     costos: list[CostoDeSalida]
     factura_id: uuid.UUID | None
     nota_credito_id: uuid.UUID | None
+    compra_id: uuid.UUID | None
     documento: str | None
     usuario: str | None
 

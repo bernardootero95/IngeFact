@@ -9,6 +9,7 @@ from src.infrastructure.db.models.documento_soporte import DocumentoSoporte, Doc
 from src.infrastructure.db.models.empleado import Empleado
 from src.infrastructure.db.models.empresa import CompanyStatus, Empresa
 from src.infrastructure.db.models.factura import Factura, FacturaLinea
+from src.infrastructure.db.models.compra import Compra, CompraLinea, ProductoProveedor
 from src.infrastructure.db.models.factura_recibida import EventoReceptor, FacturaRecibida
 from src.infrastructure.db.models.habilitacion_dian import HabilitacionDian
 from src.infrastructure.db.models.historial_empresa import HistorialEmpresa
@@ -38,6 +39,9 @@ __all__ = [
     "HistorialEmpresa",
     "Existencia",
     "MovimientoInventario",
+    "Compra",
+    "CompraLinea",
+    "ProductoProveedor",
     "LoteInventario",
     "ConsumoLote",
     "PlanPuntoVenta",
