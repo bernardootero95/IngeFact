@@ -12,7 +12,7 @@ registra en el log y completar_pendientes lo vuelve a intentar."""
 import logging
 import uuid
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from decimal import Decimal
 
 from fastapi import HTTPException, status
@@ -39,6 +39,7 @@ from src.infrastructure.db.models import (
     MovimientoInventario,
     NotaCredito,
     NotaCreditoLinea,
+    Producto,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,35 +59,37 @@ class InventarioDocumentos:
 
     # --- Antes de enviar -----------------------------------------------------
 
-    def faltantes(self, empresa: Empresa, factura: Factura) -> FaltantesResponse:
+    def faltantes(
+        self, empresa: Empresa, lineas: Iterable, factura_id: uuid.UUID | None = None
+    ) -> FaltantesResponse:
+        """`lineas`: lo que se quiere vender (producto_id y cantidad), este o
+        no guardado. `factura_id`: la factura a la que pertenecen."""
         pedidas: dict[uuid.UUID, Decimal] = defaultdict(lambda: CERO)
-        nombres = {}
-        for linea in factura.lineas:
+        for linea in lineas:
             pedidas[linea.producto_id] += _decimal(linea.cantidad)
-            nombres[linea.producto_id] = linea.descripcion
-        existencias = self.db.execute(
-            select(Existencia).where(
-                Existencia.empresa_id == empresa.id, Existencia.activa, Existencia.producto_id.in_(list(pedidas))
-            )
-        ).scalars().all()
-        en_camino = self._en_camino(empresa.id, factura.id, [e.producto_id for e in existencias])
+        filas = self.db.execute(
+            select(Existencia, Producto.nombre)
+            .join(Producto, Producto.id == Existencia.producto_id)
+            .where(Existencia.empresa_id == empresa.id, Existencia.activa, Existencia.producto_id.in_(list(pedidas)))
+            .order_by(Producto.nombre)
+        ).all()
+        en_camino = self._en_camino(empresa.id, factura_id, [e.producto_id for e, _ in filas])
         faltantes = []
-        for e in existencias:
+        for e, nombre in filas:
             disponible = e.cantidad - en_camino.get(e.producto_id, CERO)
             if pedidas[e.producto_id] > disponible:
                 faltantes.append(
                     FaltanteResponse(
                         producto_id=e.producto_id,
-                        nombre=nombres[e.producto_id],
+                        nombre=nombre,
                         pedida=float(pedidas[e.producto_id]),
                         disponible=float(max(disponible, CERO)),
                     )
                 )
-        faltantes.sort(key=lambda f: f.nombre)
         return FaltantesResponse(faltantes=faltantes, bloquea=bool(faltantes) and self._bloquea(empresa))
 
     def exigir_existencias(self, empresa: Empresa, factura: Factura) -> None:
-        resultado = self.faltantes(empresa, factura)
+        resultado = self.faltantes(empresa, factura.lineas, factura.id)
         if not resultado.bloquea:
             return
         detalle = "; ".join(
@@ -107,21 +110,22 @@ class InventarioDocumentos:
         """Lo de otras facturas ya enviadas que esperan respuesta de la DIAN."""
         if not producto_ids:
             return {}
-        filas = self.db.execute(
+        query = (
             select(FacturaLinea.producto_id, func.sum(FacturaLinea.cantidad))
             .join(Factura, Factura.id == FacturaLinea.factura_id)
             .join(Existencia, Existencia.producto_id == FacturaLinea.producto_id)
             .where(
                 Factura.empresa_id == empresa_id,
-                Factura.id != factura_id,
                 Factura.estado == "enviada",
                 Factura.eliminado.is_(None),
                 Factura.fecha_envio >= Existencia.desde,
                 FacturaLinea.producto_id.in_(producto_ids),
             )
             .group_by(FacturaLinea.producto_id)
-        ).all()
-        return dict(filas)
+        )
+        if factura_id:
+            query = query.where(Factura.id != factura_id)
+        return dict(self.db.execute(query).all())
 
     # --- Cuando la DIAN acepta -----------------------------------------------
 

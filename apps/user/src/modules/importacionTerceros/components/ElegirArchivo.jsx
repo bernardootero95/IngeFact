@@ -13,7 +13,7 @@ export default function ElegirArchivo({ tipo, onArchivo, error, ocupado }) {
     setDescargando(true);
     setErrorPlantilla("");
     try {
-      guardarArchivo(await tipo.descargarPlantilla(), `plantilla-${tipo.plural}-ingefact.xlsx`);
+      guardarArchivo(await tipo.descargarPlantilla(), tipo.archivoPlantilla ?? `plantilla-${tipo.plural}-ingefact.xlsx`);
     } catch (err) {
       setErrorPlantilla(err.message);
     } finally {
@@ -25,7 +25,7 @@ export default function ElegirArchivo({ tipo, onArchivo, error, ocupado }) {
     <>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="text-sm text-neutralCustom-600">
-          <p>Descarga la plantilla, escribe un {tipo.singular} por fila y súbela aquí.</p>
+          <p>{tipo.ayuda ?? `Descarga la plantilla, escribe un ${tipo.singular} por fila y súbela aquí.`}</p>
           <p className="mt-1 text-xs text-neutralCustom-500">
             Antes de guardar te mostramos qué se va a importar y qué filas hay que corregir.
           </p>

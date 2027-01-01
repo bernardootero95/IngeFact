@@ -16,6 +16,7 @@ import Footer from "../../../components/Footer";
 import SeccionCliente from "../components/SeccionCliente";
 import SeccionLineas from "../components/SeccionLineas";
 import SeccionNotas from "../components/SeccionNotas";
+import AvisoFaltantes from "../../inventory/components/AvisoFaltantes";
 import SeccionResumen from "../components/SeccionResumen";
 import { Button, FormSkeleton } from "@ingefact/ui";
 import {
@@ -440,6 +441,8 @@ export default function InvoiceFormPage() {
                 />
 
                 <SeccionNotas notas={notas} error={errors.notas} onNotasChange={handleNotasChange} />
+
+                <AvisoFaltantes lineas={lineas} facturaId={facturaId} />
 
                 <SeccionResumen
                   lineas={lineas}

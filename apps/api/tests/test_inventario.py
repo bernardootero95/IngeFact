@@ -23,7 +23,12 @@ from src.core.security import create_access_token
 from src.domain.factura import CrearFacturaRequest, LineaFacturaRequest
 from src.domain.importacion_inventario import leer_numero
 from src.domain.importacion_terceros import ArchivoTercerosRequest
-from src.domain.inventario import AjusteInventarioRequest, ConfiguracionInventario, IniciarExistenciaRequest
+from src.domain.inventario import (
+    AjusteInventarioRequest,
+    ConfiguracionInventario,
+    ConsultaFaltantesRequest,
+    IniciarExistenciaRequest,
+)
 from src.domain.nota_credito import CrearNotaCreditoRequest, LineaNotaCreditoRequest
 from src.domain.producto import ActualizarProductoRequest
 from src.infrastructure.db.models import (
@@ -412,7 +417,11 @@ def test_de_entrada_avisa_y_deja_vender(db_session, empresa, alegra):
     producto = _producto(db_session, empresa)
     _iniciar(db_session, empresa, producto, 1)
     borrador = _borrador(db_session, empresa, (producto, 3))
-    aviso = InventarioService(db_session).faltantes(empresa.id, borrador.id)
+    # Dos lineas del mismo producto se suman.
+    consulta = ConsultaFaltantesRequest(
+        lineas=[{"producto_id": producto.id, "cantidad": 1}, {"producto_id": producto.id, "cantidad": 2}]
+    )
+    aviso = InventarioService(db_session).faltantes(empresa.id, consulta)
     assert (aviso.bloquea, aviso.faltantes[0].pedida, aviso.faltantes[0].disponible) == (False, 3, 1)
     assert FacturaService(db_session, alegra).enviar(empresa.id, borrador.id, "1", "10").estado == "aceptada"
 

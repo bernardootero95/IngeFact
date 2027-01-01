@@ -21,6 +21,7 @@ from src.domain.inventario import (
     TIPO_LABELS,
     AjusteInventarioRequest,
     ConfiguracionInventario,
+    ConsultaFaltantesRequest,
     CostoDeSalida,
     DetalleExistenciaResponse,
     ExistenciaResponse,
@@ -38,7 +39,6 @@ from src.infrastructure.db.models import (
     ConsumoLote,
     Empresa,
     Existencia,
-    Factura,
     LoteInventario,
     MovimientoInventario,
     Producto,
@@ -146,15 +146,9 @@ class InventarioService:
             items=[self._movimiento(m) for m in filas], total=total, pagina=pagina, por_pagina=POR_PAGINA
         )
 
-    def faltantes(self, empresa_id: uuid.UUID, factura_id: uuid.UUID) -> FaltantesResponse:
-        factura = self.db.execute(
-            select(Factura).where(
-                Factura.id == factura_id, Factura.empresa_id == empresa_id, Factura.eliminado.is_(None)
-            )
-        ).scalar_one_or_none()
-        if factura is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Factura no encontrada.")
-        return InventarioDocumentos(self.db).faltantes(self.db.get(Empresa, empresa_id), factura)
+    def faltantes(self, empresa_id: uuid.UUID, data: ConsultaFaltantesRequest) -> FaltantesResponse:
+        empresa = self.db.get(Empresa, empresa_id)
+        return InventarioDocumentos(self.db).faltantes(empresa, data.lineas, data.factura_id)
 
     # --- Cambios -------------------------------------------------------------
 

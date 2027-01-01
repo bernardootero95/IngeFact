@@ -181,6 +181,16 @@ class MovimientosResponse(BaseModel):
     por_pagina: int
 
 
+class LineaPorVender(BaseModel):
+    producto_id: uuid.UUID
+    cantidad: Cantidad
+
+
+class ConsultaFaltantesRequest(BaseModel):
+    lineas: list[LineaPorVender] = Field(max_length=1000)
+    factura_id: uuid.UUID | None = None
+
+
 class FaltanteResponse(BaseModel):
     producto_id: uuid.UUID
     nombre: str

@@ -212,3 +212,18 @@ export {
   listHistorialEmpresa,
 } from "./services/adminPuntoVenta.js";
 export { listCajas, getResolucionCaja, guardarResolucionCaja, validarResolucionCaja } from "./services/cajas.js";
+export {
+  listInventario,
+  getExistencia,
+  listMovimientosInventario,
+  iniciarExistencia,
+  ajustarExistencia,
+  cambiarExistenciaMinima,
+  dejarDeControlarExistencia,
+  getConfiguracionInventario,
+  guardarConfiguracionInventario,
+  consultarFaltantesInventario,
+  descargarPlantillaInventario,
+  revisarImportacionInventario,
+  importarInventario,
+} from "./services/inventario.js";

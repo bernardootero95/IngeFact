@@ -11,6 +11,7 @@ from src.domain.importacion_terceros import ArchivoTercerosRequest
 from src.domain.inventario import (
     AjusteInventarioRequest,
     ConfiguracionInventario,
+    ConsultaFaltantesRequest,
     DetalleExistenciaResponse,
     ExistenciaMinimaRequest,
     FaltantesResponse,
@@ -58,12 +59,12 @@ def guardar_configuracion(
     return InventarioService(db).configurar(tenant.empresa_id, body)
 
 
-@router.get("/faltantes/{factura_id}", response_model=FaltantesResponse)
-def faltantes_de_factura(
-    factura_id: uuid.UUID, db: Session = Depends(get_db), tenant: CurrentTenant = Depends(_con_punto_venta)
+@router.post("/faltantes", response_model=FaltantesResponse)
+def consultar_faltantes(
+    body: ConsultaFaltantesRequest, db: Session = Depends(get_db), tenant: CurrentTenant = Depends(_con_punto_venta)
 ):
-    """Lo que la factura pide y no hay, para avisar antes de enviarla."""
-    return InventarioService(db).faltantes(tenant.empresa_id, factura_id)
+    """Lo que se quiere vender y no hay, para avisar antes de enviar la factura."""
+    return InventarioService(db).faltantes(tenant.empresa_id, body)
 
 
 @router.get("/importacion/plantilla")
