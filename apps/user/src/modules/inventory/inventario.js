@@ -3,7 +3,7 @@
 import { formatearCantidad } from "@ingefact/utils";
 
 export const FILTROS = [
-  { id: "todos", label: "Todos", cuenta: "productos" },
+  { id: "todos", label: "Controlados", cuenta: "productos" },
   { id: "bajas", label: "Por agotarse", cuenta: "bajas" },
   { id: "agotados", label: "Agotados", cuenta: "agotados" },
   { id: "sin_control", label: "Sin control", cuenta: "sin_control" },
@@ -28,8 +28,9 @@ export const MOTIVOS = [
 const formatoPesos = new Intl.NumberFormat("es-CO", {
   style: "currency",
   currency: "COP",
-  minimumFractionDigits: 0,
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  trailingZeroDisplay: "stripIfInteger",
 });
 export const pesos = (valor) => formatoPesos.format(valor);
 

@@ -101,7 +101,7 @@ function avisoVencido(producto, s) {
   return producto === PUNTO_VENTA
     ? {
         titulo: "Tu plan de Punto de venta venció",
-        textos: [`${cuando} No podrás vender en la caja hasta que lo renueves; el resto de IngeFact sigue funcionando.`],
+        textos: [`${cuando} No podrás vender en la caja ni ajustar tu inventario hasta que lo renueves; el resto de IngeFact sigue funcionando.`],
       }
     : {
         titulo: "Tu paquete de Documentos venció",

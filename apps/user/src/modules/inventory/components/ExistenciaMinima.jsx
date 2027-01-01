@@ -26,8 +26,8 @@ export default function ExistenciaMinima({ producto, onGuardado, onError, soloLe
 
   return (
     <form onSubmit={guardar} noValidate className="flex items-start gap-3">
-      <div className="w-48">
-        <CampoNumero id="minima" label="Avisar cuando queden" value={valor} onChange={setValor} error={error} />
+      <div className="w-64">
+        <CampoNumero id="minima" label="Avisar cuando queden" value={valor} onChange={setValor} error={error} disabled={soloLectura} />
       </div>
       {valor !== guardada && !error && !soloLectura && (
         <Button type="submit" loading={guardando} className="mt-6">

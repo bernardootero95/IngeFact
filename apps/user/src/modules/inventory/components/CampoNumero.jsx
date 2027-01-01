@@ -1,7 +1,7 @@
 import { FieldError, fieldA11y } from "@ingefact/ui";
 
 /** Campo numérico con su etiqueta, ayuda y error. */
-export default function CampoNumero({ id, label, value, onChange, error, ayuda, obligatorio = false, prefijo }) {
+export default function CampoNumero({ id, label, value, onChange, error, ayuda, obligatorio = false, prefijo, disabled }) {
   return (
     <div>
       <label htmlFor={id} className="block text-sm font-medium text-neutralCustom-600 mb-1">
@@ -28,6 +28,7 @@ export default function CampoNumero({ id, label, value, onChange, error, ayuda, 
           min="0"
           step="any"
           value={value}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           className={`field w-full ${prefijo ? "pl-7" : ""} ${error ? "border-fiscal-danger field-invalid" : ""}`}
           {...fieldA11y(id, error)}
