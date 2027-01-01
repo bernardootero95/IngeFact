@@ -12,6 +12,7 @@ from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
 from src.application.resolucion_dian_service import ResolucionDianService
 from src.application.habilitacion_dian_service import HabilitacionDianService
+from src.application.inventario_documentos import InventarioDocumentos
 from src.application.suscripcion_service import (
     producto_de_factura,
     revisar_alerta_cuota_por_empresa,
@@ -380,6 +381,8 @@ class FacturaService:
             raise HTTPException(status.HTTP_409_CONFLICT, "La Resolucion DIAN configurada ya esta vencida.")
 
         verificar_cupo_disponible(self.db, empresa_id, producto_de_factura(factura))
+        inventario = InventarioDocumentos(self.db)
+        inventario.exigir_existencias(empresa, factura)
 
         # Reenvio de una factura rechazada: reutiliza el numero ya asignado (ver
         # actualizar_borrador) en vez de pedir uno nuevo.
@@ -414,6 +417,7 @@ class FacturaService:
         self._aplicar_respuesta_envio(factura, resolucion, consecutivo, forma_pago, metodo_pago, fecha_vencimiento, respuesta)
 
         self.db.add(factura)
+        inventario.al_aceptar_factura(factura)
         self.db.commit()
         self.db.refresh(factura)
 

@@ -13,6 +13,7 @@ from src.infrastructure.db.models.factura_recibida import EventoReceptor, Factur
 from src.infrastructure.db.models.habilitacion_dian import HabilitacionDian
 from src.infrastructure.db.models.historial_empresa import HistorialEmpresa
 from src.infrastructure.db.models.impuesto_empresa import ImpuestoEmpresa
+from src.infrastructure.db.models.inventario import ConsumoLote, Existencia, LoteInventario, MovimientoInventario
 from src.infrastructure.db.models.nomina import ConsecutivoNomina, Nomina
 from src.infrastructure.db.models.nota_credito import ConsecutivoNota, NotaCredito, NotaCreditoLinea
 from src.infrastructure.db.models.nota_debito import NotaDebito, NotaDebitoLinea
@@ -35,6 +36,10 @@ __all__ = [
     "BolsaEmpresa",
     "Caja",
     "HistorialEmpresa",
+    "Existencia",
+    "MovimientoInventario",
+    "LoteInventario",
+    "ConsumoLote",
     "PlanPuntoVenta",
     "AceptacionLegal",
     "ApiKey",

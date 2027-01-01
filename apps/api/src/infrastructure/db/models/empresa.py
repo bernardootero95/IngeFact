@@ -39,6 +39,12 @@ class Empresa(Base):
         JSONB, nullable=False, default=list, server_default="[]"
     )
 
+    # Regla de inventario, igual en la caja y en la oficina: de entrada avisa y
+    # deja vender.
+    vender_sin_existencias: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
