@@ -13,21 +13,25 @@ _MEDIOS_SQL = ", ".join(f"'{medio}'" for medio in MEDIOS_PAGO)
 
 
 class CuentaCobrar(Base):
-    """Lo que un cliente quedo debiendo de una factura a credito. El saldo no
+    """Lo que un cliente quedo debiendo de una factura o de una venta de la caja
+    (que puede ser remision, sin factura). El saldo no
     se guarda: sale de las notas y los abonos (ver SaldosCredito). Solo cuenta
     mientras la factura siga enviada o aceptada."""
 
     __tablename__ = "cuentas_cobrar"
     __table_args__ = (
         CheckConstraint("valor > 0", name="ck_cuentas_cobrar_valor"),
+        CheckConstraint("factura_id IS NOT NULL OR venta_id IS NOT NULL", name="ck_cuentas_cobrar_origen"),
         UniqueConstraint("factura_id", name="uq_cuentas_cobrar_factura"),
+        UniqueConstraint("venta_id", name="uq_cuentas_cobrar_venta"),
         Index("ix_cuentas_cobrar_empresa_cliente", "empresa_id", "cliente_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     empresa_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False)
     cliente_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("clientes.id"), nullable=False)
-    factura_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("facturas.id", ondelete="CASCADE"), nullable=False)
+    factura_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("facturas.id", ondelete="CASCADE"))
+    venta_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ventas.id", ondelete="CASCADE"))
     fecha: Mapped[date] = mapped_column(Date, nullable=False)
     vencimiento: Mapped[date] = mapped_column(Date, nullable=False)
     valor: Mapped[Decimal] = mapped_column(Numeric(16, 2), nullable=False)

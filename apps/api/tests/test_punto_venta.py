@@ -1,12 +1,13 @@
+import uuid
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi import HTTPException
 
 from src.application.caja_service import CajaService
+from src.application.cola_dian import ColaDian
 from src.application.conteo_punto_venta import saldo_bolsas
 from src.application.empresa_admin_service import EmpresaAdminService
-from src.application.factura_service import FacturaService
 from src.application.historial_empresa_service import HistorialEmpresaService
 from src.application.punto_venta_admin_service import PuntoVentaAdminService, respuesta_punto_venta
 from src.application.resolucion_dian_service import ResolucionDianService
@@ -20,8 +21,11 @@ from src.application.suscripcion_service import (
 )
 from src.application.tenant_actividad_service import TenantActividadService
 from src.application.tenant_dashboard_service import TenantDashboardService
+from src.application.turno_service import TurnoService
+from src.application.venta_service import VentaService
 from src.core.security import create_access_token
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA
+from src.domain.caja import AbrirTurnoRequest, CrearVentaRequest
 from src.domain.empresa import CambiarPlanRequest
 from src.domain.facturacion_plan import descripcion_paquete
 from src.domain.producto_suscripcion import PRODUCTO_DOCUMENTOS, PRODUCTO_PUNTO_VENTA
@@ -376,7 +380,7 @@ class _FakeAlegra(HabilitadaEnDianMixin):
     def __init__(self):
         self.payloads = []
 
-    def create_invoice(self, payload):
+    def create_invoice(self, payload, clave=None):
         self.payloads.append(payload)
         return {"invoice": {"id": "inv-1", "cufe": "c", "legalStatus": "ACCEPTED"}}
 
@@ -397,20 +401,21 @@ def test_la_caja_factura_con_su_propia_resolucion_y_cupo(db_session, hoy):
     producto = Producto(empresa_id=empresa.id, codigo="1", nombre="Arroz", precio=1000, unidad_medida="KGM")
     db_session.add(producto)
     db_session.commit()
-    from src.domain.factura import CrearFacturaRequest, LineaFacturaRequest
-
-    servicio = FacturaService(db_session, alegra)
-    factura = servicio.crear_borrador(
-        empresa.id,
-        CrearFacturaRequest(
-            cliente_id=_cliente(db_session, empresa).id, fecha=date(2027, 1, 20),
-            lineas=[LineaFacturaRequest(producto_id=producto.id, cantidad=0.125)],
-        ),
-    )
-    factura.caja_id = caja.id
+    usuario = UsuarioEmpresa(empresa_id=empresa.id, email="u@example.com", nombre="Dueño", password_hash="x", estado="activo")
+    db_session.add(usuario)
     db_session.commit()
-    # No tiene paquete de Documentos: el envio usa el de Punto de venta.
-    enviada = servicio.enviar(empresa.id, factura.id, "1", "10")
+    TurnoService(db_session).abrir(empresa.id, AbrirTurnoRequest(base=0), usuario.id)
+    # No tiene paquete de Documentos: la venta usa el de Punto de venta.
+    venta = VentaService(db_session, alegra).crear(
+        empresa.id,
+        CrearVentaRequest(
+            id=uuid.uuid4(), tipo="factura", total=125, lineas=[{"producto_id": producto.id, "cantidad": 0.125}],
+            pagos=[{"medio": "efectivo", "valor": 125}],
+        ),
+        usuario.id,
+    )
+    assert ColaDian(db_session, alegra).enviar(venta.factura_id) == "aceptada"
+    enviada = db_session.get(Factura, venta.factura_id)
 
     assert enviada.numero_completo == "PV1"
     assert float(enviada.lineas[0].cantidad) == 0.125

@@ -58,8 +58,10 @@ def _construir_customer_alegra(cliente: Cliente) -> dict:
         "name": cliente.nombre,
         "identificationType": cliente.tipo_identificacion,
         "identificationNumber": cliente.numero_identificacion,
-        "email": cliente.correo_electronico,
     }
+    # Consumidor final no tiene.
+    if cliente.correo_electronico:
+        customer["email"] = cliente.correo_electronico
     dv = cliente.digito_verificacion or dv_para_customer_alegra(
         cliente.tipo_identificacion, cliente.numero_identificacion
     )
@@ -192,6 +194,11 @@ class FacturaService:
         terminales -- una vez aceptada no se puede editar (Notas
         Credito/Debito, Sprint 9)."""
         factura = self.obtener(empresa_id, factura_id)
+        if factura.caja_id is not None:
+            # Ya se entrego y se cobro: corregirla aqui la separaria de su venta.
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Esta factura es de una venta de la caja: se corrige y se reenvía desde la caja."
+            )
         if factura.estado not in ("borrador", "rechazada"):
             raise HTTPException(
                 status.HTTP_409_CONFLICT, "Solo se puede editar una factura en estado borrador o rechazada."

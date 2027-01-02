@@ -64,6 +64,8 @@ def descripcion_movimiento(movimiento: MovimientoInventario) -> str:
 def numero_documento(movimiento: MovimientoInventario) -> str | None:
     if movimiento.compra:
         return movimiento.compra.numero or "Sin número"
+    if movimiento.venta:
+        return movimiento.venta.numero
     documento = movimiento.nota_credito or movimiento.factura
     return documento.numero_completo if documento else None
 
@@ -379,6 +381,7 @@ class InventarioService:
             factura_id=m.factura_id,
             nota_credito_id=m.nota_credito_id,
             compra_id=m.compra_id,
+            venta_id=m.venta_id,
             documento=numero_documento(m),
             usuario=m.usuario.email if m.usuario else None,
         )

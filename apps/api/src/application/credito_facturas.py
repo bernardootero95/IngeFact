@@ -67,6 +67,9 @@ class CreditoFacturas:
             logger.exception("No se pudo anotar el credito de la factura %s", factura.id)
 
     def _anotar(self, factura: Factura) -> None:
+        if factura.caja_id is not None:
+            # La anoto la venta: puede haberse pagado una parte.
+            return
         cuenta = self.db.execute(
             select(CuentaCobrar).where(CuentaCobrar.factura_id == factura.id)
         ).scalar_one_or_none()

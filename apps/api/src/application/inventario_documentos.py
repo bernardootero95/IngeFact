@@ -6,6 +6,8 @@ que aplican el estado legal (el envio y la reconciliacion, que tambien usa el
 webhook), en la misma transaccion. Es idempotente: cada linea mueve las
 existencias una sola vez.
 
+En la caja es distinto: la mercancia sale al vender, sin esperar a la DIAN.
+
 Un problema de inventario nunca impide guardar lo que respondio la DIAN: se
 registra en el log y completar_pendientes lo vuelve a intentar."""
 
@@ -13,10 +15,11 @@ import logging
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from src.application.kardex_inventario import KardexInventario
@@ -40,6 +43,7 @@ from src.infrastructure.db.models import (
     NotaCredito,
     NotaCreditoLinea,
     Producto,
+    Venta,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,6 +54,11 @@ MAX_PENDIENTES_POR_VUELTA = 200
 
 def _decimal(valor) -> Decimal:
     return round(Decimal(str(valor)), DECIMALES_CANTIDAD)
+
+
+def _momento(factura: Factura) -> datetime | None:
+    """Cuando salio la mercancia."""
+    return factura.creado if factura.caja_id is not None else factura.fecha_envio
 
 
 class InventarioDocumentos:
@@ -89,7 +98,10 @@ class InventarioDocumentos:
         return FaltantesResponse(faltantes=faltantes, bloquea=bool(faltantes) and self._bloquea(empresa))
 
     def exigir_existencias(self, empresa: Empresa, factura: Factura) -> None:
-        resultado = self.faltantes(empresa, factura.lineas, factura.id)
+        self.exigir(empresa, factura.lineas, factura.id)
+
+    def exigir(self, empresa: Empresa, lineas: Iterable, factura_id: uuid.UUID | None = None) -> None:
+        resultado = self.faltantes(empresa, lineas, factura_id)
         if not resultado.bloquea:
             return
         detalle = "; ".join(
@@ -117,6 +129,8 @@ class InventarioDocumentos:
             .where(
                 Factura.empresa_id == empresa_id,
                 Factura.estado == "enviada",
+                # Lo de la caja ya se desconto al vender.
+                Factura.caja_id.is_(None),
                 Factura.eliminado.is_(None),
                 Factura.fecha_envio >= Existencia.desde,
                 FacturaLinea.producto_id.in_(producto_ids),
@@ -126,6 +140,22 @@ class InventarioDocumentos:
         if factura_id:
             query = query.where(Factura.id != factura_id)
         return dict(self.db.execute(query).all())
+
+    # --- Al vender en la caja ------------------------------------------------
+
+    def descontar_factura_de_caja(self, factura: Factura) -> None:
+        """A diferencia de lo demas, si falla no se vende."""
+        self._descontar(factura)
+
+    def descontar_remision(self, venta: Venta) -> None:
+        existencias = self.kardex.bloquear(venta.empresa_id, (li.producto_id for li in venta.lineas))
+        for linea in venta.lineas:
+            existencia = existencias.get(linea.producto_id)
+            if existencia is not None:
+                self.kardex.salida(
+                    existencia, _decimal(linea.cantidad), permite_negativo=True, tipo=TIPO_VENTA, venta_id=venta.id,
+                    venta_linea_id=linea.id,
+                )
 
     # --- Cuando la DIAN acepta -----------------------------------------------
 
@@ -162,7 +192,8 @@ class InventarioDocumentos:
             if existencia is None or linea.id in ya_movidas:
                 continue
             # Se envio antes de empezar a contar: esa mercancia ya no estaba.
-            if factura.fecha_envio is not None and factura.fecha_envio < existencia.desde:
+            salio = _momento(factura)
+            if salio is not None and salio < existencia.desde:
                 continue
             self.kardex.salida(
                 existencia,
@@ -245,7 +276,7 @@ class InventarioDocumentos:
                 Existencia.activa,
                 Factura.estado.in_(ESTADOS_FACTURA_ACEPTADA),
                 Factura.eliminado.is_(None),
-                Factura.fecha_envio >= Existencia.desde,
+                case((Factura.caja_id.is_not(None), Factura.creado), else_=Factura.fecha_envio) >= Existencia.desde,
                 MovimientoInventario.id.is_(None),
             )
         )

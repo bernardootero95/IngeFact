@@ -177,6 +177,7 @@ class MovimientoResponse(BaseModel):
     factura_id: uuid.UUID | None
     nota_credito_id: uuid.UUID | None
     compra_id: uuid.UUID | None
+    venta_id: uuid.UUID | None
     documento: str | None
     usuario: str | None
 

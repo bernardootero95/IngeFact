@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from src.application.credito_facturas import controla_credito
 from src.application.saldos_credito import SaldosCredito
 from src.domain.cliente import ActualizarClienteRequest, CrearClienteRequest
+from src.domain.credito import IDENTIFICACION_CONSUMIDOR_FINAL
 from src.infrastructure.db.models import Cliente
 
 
@@ -45,6 +46,25 @@ class ClienteService:
         ).scalar_one_or_none()
         if cliente is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Cliente no encontrado.")
+        return cliente
+
+    def consumidor_final(self, empresa_id: uuid.UUID) -> Cliente:
+        """El cliente de las ventas sin nombre; se crea la primera vez (no hace
+        commit). Sin correo: no hay a quien mandarle la factura."""
+        cliente = self.db.execute(
+            select(Cliente).where(
+                Cliente.empresa_id == empresa_id,
+                Cliente.numero_identificacion == IDENTIFICACION_CONSUMIDOR_FINAL,
+                Cliente.eliminado.is_(None),
+            )
+        ).scalar_one_or_none()
+        if cliente is None:
+            cliente = Cliente(
+                empresa_id=empresa_id, tipo_identificacion="13", numero_identificacion=IDENTIFICACION_CONSUMIDOR_FINAL,
+                nombre="Consumidor final", correo_electronico="",
+            )
+            self.db.add(cliente)
+            self.db.flush()
         return cliente
 
     def _validar_documento_unico(

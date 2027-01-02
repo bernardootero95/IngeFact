@@ -76,6 +76,13 @@ def fake_email_client():
 
 
 @pytest.fixture(autouse=True)
+def _sin_segundo_plano(monkeypatch):
+    """Las facturas de la caja quedan en cola: cada prueba las envia con su
+    Alegra de mentira y en su base de datos."""
+    monkeypatch.setattr("src.presentation.routes.tenant_caja.enviar_en_segundo_plano", lambda factura_id: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_pdf(monkeypatch):
     """generar_representacion_pdf usa WeasyPrint, que necesita librerias de
     sistema (Pango/GObject) ausentes en Windows sin GTK3 instalado -- se

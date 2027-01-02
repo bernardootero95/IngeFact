@@ -104,7 +104,9 @@ class CreditosResponse(BaseModel):
 
 class CuentaResponse(BaseModel):
     id: uuid.UUID
-    factura_id: uuid.UUID
+    # Sin factura: es una remision de la caja.
+    factura_id: uuid.UUID | None
+    venta_id: uuid.UUID | None
     numero: str | None
     fecha: date
     vencimiento: date

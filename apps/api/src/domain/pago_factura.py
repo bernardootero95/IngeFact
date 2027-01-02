@@ -41,6 +41,7 @@ def estado_de_cuenta(estado_factura: str, saldo: Decimal, abonado: Decimal, venc
 
 def estado_sin_cuenta(estado_factura: str, forma_pago: str | None) -> EstadoPago | None:
     """None si todavia no es una venta: borrador o rechazada."""
+    # Las de la caja a credito tienen su cuenta: aqui solo llegan las de contado.
     if estado_factura in ("borrador", "rechazada"):
         return None
     if estado_factura == "anulada":

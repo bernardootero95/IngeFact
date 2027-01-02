@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -5,6 +7,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
+from src.application.cola_dian import TrabajadorDian
 from src.application.envio_exclusivo import CABECERA_CODIGO
 from src.core.config import get_settings
 from src.core.logging import configure_logging
@@ -23,6 +26,7 @@ from src.presentation.routes import (
     external_facturas,
     external_productos,
     reference_tables,
+    tenant_caja,
     tenant_cajas,
     tenant_clientes,
     tenant_compras,
@@ -54,7 +58,16 @@ settings = get_settings()
 configure_logging(settings.log_level)
 configure_error_monitoring(settings)
 
-app = FastAPI(title="IngeFact API", version="0.1.0")
+
+@asynccontextmanager
+async def ciclo_de_vida(_app: FastAPI):
+    trabajador = TrabajadorDian()
+    trabajador.iniciar()
+    yield
+    trabajador.detener()
+
+
+app = FastAPI(title="IngeFact API", version="0.1.0", lifespan=ciclo_de_vida)
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -99,6 +112,7 @@ app.include_router(tenant_empresa.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_exportacion.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_dashboard.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_habilitacion.router, dependencies=PLAN_NO_VENCIDO)
+app.include_router(tenant_caja.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_cajas.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_resolucion.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_resolucion_documento_soporte.router, dependencies=PLAN_NO_VENCIDO)

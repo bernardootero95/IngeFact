@@ -3,15 +3,16 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Subquery, case, func, select
+from sqlalchemy import Subquery, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.core.tiempo import hoy_colombia
 from src.domain.credito import CERO
 from src.domain.pago_factura import EstadoPago, estado_de_cuenta
-from src.infrastructure.db.models import Abono, AbonoAplicacion, Cliente, CuentaCobrar, Factura, NotaCredito, NotaDebito
+from src.infrastructure.db.models import Abono, AbonoAplicacion, Cliente, CuentaCobrar, Factura, NotaCredito, NotaDebito, Venta
 
-# Rechazada o devuelta a borrador para corregir, la factura no se debe.
+# Rechazada o devuelta a borrador para corregir, la factura de la oficina no se
+# debe. Lo de la caja si: la mercancia ya se entrego.
 ESTADOS_QUE_DEBEN = ("enviada", "aceptada", "anulada")
 
 
@@ -21,7 +22,8 @@ class Cuenta:
     cliente_id: uuid.UUID
     cliente_nombre: str
     cliente_identificacion: str
-    factura_id: uuid.UUID
+    factura_id: uuid.UUID | None
+    venta_id: uuid.UUID | None
     numero: str | None
     fecha: date
     vencimiento: date
@@ -74,8 +76,9 @@ class SaldosCredito:
                 CuentaCobrar.id,
                 CuentaCobrar.cliente_id,
                 CuentaCobrar.factura_id,
-                Factura.numero_completo.label("numero"),
-                Factura.estado.label("estado_factura"),
+                CuentaCobrar.venta_id,
+                func.coalesce(Factura.numero_completo, Venta.numero).label("numero"),
+                func.coalesce(Factura.estado, "aceptada").label("estado_factura"),
                 CuentaCobrar.fecha,
                 CuentaCobrar.vencimiento,
                 CuentaCobrar.creado,
@@ -84,14 +87,17 @@ class SaldosCredito:
                 func.greatest(valor - abonado, 0).label("saldo"),
                 func.greatest(abonado - valor, 0).label("a_favor"),
             )
-            .join(Factura, Factura.id == CuentaCobrar.factura_id)
+            .outerjoin(Factura, Factura.id == CuentaCobrar.factura_id)
+            .outerjoin(Venta, Venta.id == CuentaCobrar.venta_id)
             .outerjoin(credito, credito.c.factura_id == CuentaCobrar.factura_id)
             .outerjoin(debito, debito.c.factura_id == CuentaCobrar.factura_id)
             .outerjoin(abonos, abonos.c.cuenta_id == CuentaCobrar.id)
             .where(
                 CuentaCobrar.empresa_id == empresa_id,
-                Factura.estado.in_(ESTADOS_QUE_DEBEN),
-                Factura.eliminado.is_(None),
+                or_(
+                    CuentaCobrar.venta_id.is_not(None),
+                    and_(Factura.estado.in_(ESTADOS_QUE_DEBEN), Factura.eliminado.is_(None)),
+                ),
             )
             .subquery()
         )
@@ -130,8 +136,8 @@ class SaldosCredito:
         c = self._cuentas(empresa_id).c
         query = (
             select(
-                c.id, c.cliente_id, Cliente.nombre, Cliente.numero_identificacion, c.factura_id, c.numero, c.fecha,
-                c.vencimiento, c.valor, c.abonado, c.saldo, c.estado_factura,
+                c.id, c.cliente_id, Cliente.nombre, Cliente.numero_identificacion, c.factura_id, c.venta_id,
+                c.numero, c.fecha, c.vencimiento, c.valor, c.abonado, c.saldo, c.estado_factura,
             )
             .join(Cliente, Cliente.id == c.cliente_id)
             .order_by(c.vencimiento, c.creado, c.id)
