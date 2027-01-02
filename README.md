@@ -10,10 +10,10 @@ Desarrollado por TecnoIngeniería B.O.
 
 | Carpeta | Qué es | Stack | Producción |
 |---|---|---|---|
-| [`apps/api`](apps/api/README.md) | Backend y API externa para integradores | FastAPI, PostgreSQL, SQLAlchemy, Alembic | `api.ingefact.com` (Hetzner) |
-| [`apps/user`](apps/user/README.md) | Panel de cada empresa: clientes, productos, facturas, notas, configuración | React 19 + Vite | `app.ingefact.com` (Vercel) |
-| [`apps/admin`](apps/admin/README.md) | Back-office interno: empresas, usuarios, planes, catálogos DIAN | React 19 + Vite | `admi.ingefact.com` (Vercel) |
-| `apps/landing` | Sitio público | Next.js | `ingefact.com` (Vercel) |
+| [`apps/api`](apps/api/README.md) | Backend y API externa para integradores | FastAPI, PostgreSQL, SQLAlchemy, Alembic | `api.ingefact.com` |
+| [`apps/user`](apps/user/README.md) | Panel de cada empresa: clientes, productos, facturas, notas, configuración | React 19 + Vite | `app.ingefact.com` |
+| [`apps/admin`](apps/admin/README.md) | Back-office interno: empresas, usuarios, planes, catálogos DIAN | React 19 + Vite | `admi.ingefact.com` |
+| `apps/landing` | Sitio público | Next.js (export estático) | `ingefact.com` |
 
 Paquetes compartidos (workspaces npm):
 
@@ -49,10 +49,14 @@ GitHub Actions (`.github/workflows/ci.yml`) corre lo mismo en cada PR.
 
 ## Despliegue
 
+Todo corre en un servidor de Hetzner detrás de Cloudflare.
+
 - **API**: al mergear a `main` un cambio en `apps/api/**` o `deploy/Caddyfile`,
   `.github/workflows/deploy-api.yml` despliega en el servidor y corre las
   migraciones.
-- **Frontends**: Vercel despliega cada app al mergear a `main`.
+- **Frontends**: `.github/workflows/deploy-front.yml` compila las tres apps
+  al mergear a `main` y las publica como archivos estáticos en el mismo
+  servidor (Hetzner), detrás de Caddy.
 - Servidor, firewall, respaldos y cómo reconstruir producción:
   [`deploy/README.md`](deploy/README.md).
 

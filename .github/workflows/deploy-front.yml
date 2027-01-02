@@ -1,0 +1,89 @@
+name: Deploy Front to Production
+
+# Compila landing, app (apps/user) y admin y los publica como archivos
+# estaticos en el servidor; Caddy los sirve (ver deploy/Caddyfile y
+# deploy/README.md, seccion "Frontends"). Se compila aqui y no en el
+# servidor: next build pide mas memoria de la que conviene quitarle al API.
+#
+# Cada despliegue queda en ~/ingefact/www/releases/<commit>/ y www/current
+# apunta al vigente; se guardan los ultimos 5 para poder volver atras.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/user/**"
+      - "apps/admin/**"
+      - "apps/landing/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy-front.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-front
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      # Es publica (va dentro del JS que descarga el navegador).
+      VITE_API_URL: https://api.ingefact.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run test --workspaces --if-present
+
+      - run: npm run build --workspace=apps/user
+      - run: npm run build --workspace=apps/admin
+      - run: npm run build --workspace=apps/landing
+
+      - name: Empaquetar
+        run: |
+          mkdir -p release
+          cp -r apps/user/dist release/app
+          cp -r apps/admin/dist release/admin
+          cp -r apps/landing/out release/landing
+          test -f release/app/index.html
+          test -f release/admin/index.html
+          test -f release/landing/index.html
+          tar -czf front.tgz -C release .
+
+      - name: Subir al servidor
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.PROD_SSH_HOST }}
+          username: ${{ secrets.PROD_SSH_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          source: front.tgz
+          # Relativo al home del usuario: ~/ingefact/www/incoming/front.tgz
+          target: ingefact/www/incoming
+
+      - name: Activar la version nueva
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.PROD_SSH_HOST }}
+          username: ${{ secrets.PROD_SSH_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/ingefact/www
+            R=releases/${{ github.sha }}
+            rm -rf "$R"
+            mkdir -p "$R"
+            tar -xzf incoming/front.tgz -C "$R"
+            rm -rf incoming
+            # Cambio atomico: nunca hay un instante sin sitio publicado.
+            ln -sfn "$R" current.tmp
+            mv -Tf current.tmp current
+            echo "Publicado: $(readlink current)"
+            # Conserva los 5 mas recientes (el vigente siempre es uno de ellos).
+            ls -1dt releases/*/ | tail -n +6 | xargs -r rm -rf

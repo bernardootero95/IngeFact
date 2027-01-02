@@ -6,6 +6,8 @@ import { ALL_SERVICES } from "@/data/services";
 import { ARTICLES } from "@/data/articles";
 import { SITE_URL } from "@/lib/seo";
 
+export const dynamic = "force-static";
+
 // Sin lastModified en las páginas de contenido: una fecha que cambia en cada
 // despliegue hace que Google deje de confiar en el lastmod de todo el sitemap.
 export default function sitemap(): MetadataRoute.Sitemap {
