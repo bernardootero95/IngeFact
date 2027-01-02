@@ -24,6 +24,7 @@ from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
 from src.domain.cotizacion import estado_visible
 from src.domain.factura_recibida import ORIGEN_INGEFACT, TIPO_EVENTO_LABELS
 from src.domain.medio_pago import MEDIOS_PAGO
+from src.domain.pago_factura import NOMBRES_ESTADO_PAGO
 from src.infrastructure.db.models import (
     Abono,
     Cliente,
@@ -394,10 +395,11 @@ class ExportacionService:
         return [
             Hoja(
                 "Cuentas por cobrar",
-                ("Cliente", "Identificación", "Factura", "Fecha", "Vencimiento", "Valor", "Abonado", "Saldo"),
+                ("Cliente", "Identificación", "Factura", "Fecha", "Vencimiento", "Valor", "Abonado", "Saldo",
+                 "Estado"),
                 (
                     (c.cliente_nombre, c.cliente_identificacion, c.numero, c.fecha, c.vencimiento, c.valor, c.abonado,
-                     c.saldo)
+                     c.saldo, NOMBRES_ESTADO_PAGO[c.estado(hoy_colombia())])
                     for c in cuentas
                 ),
             ),

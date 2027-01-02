@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from src.core.tiempo import hoy_colombia
 from src.domain.credito import CERO
+from src.domain.pago_factura import EstadoPago, estado_de_cuenta
 from src.infrastructure.db.models import Abono, AbonoAplicacion, Cliente, CuentaCobrar, Factura, NotaCredito, NotaDebito
 
 # Rechazada o devuelta a borrador para corregir, la factura no se debe.
@@ -27,6 +28,10 @@ class Cuenta:
     valor: Decimal
     abonado: Decimal
     saldo: Decimal
+    estado_factura: str
+
+    def estado(self, hoy: date) -> EstadoPago:
+        return estado_de_cuenta(self.estado_factura, self.saldo, self.abonado, self.vencimiento, hoy)
 
 
 @dataclass(frozen=True)
@@ -70,6 +75,7 @@ class SaldosCredito:
                 CuentaCobrar.cliente_id,
                 CuentaCobrar.factura_id,
                 Factura.numero_completo.label("numero"),
+                Factura.estado.label("estado_factura"),
                 CuentaCobrar.fecha,
                 CuentaCobrar.vencimiento,
                 CuentaCobrar.creado,
@@ -113,20 +119,27 @@ class SaldosCredito:
         return Resumen(*fila) if fila else Resumen()
 
     def cuentas(
-        self, empresa_id: uuid.UUID, cliente_id: uuid.UUID | None = None, *, solo_pendientes: bool = False
+        self,
+        empresa_id: uuid.UUID,
+        cliente_id: uuid.UUID | None = None,
+        *,
+        factura_id: uuid.UUID | None = None,
+        solo_pendientes: bool = False,
     ) -> list[Cuenta]:
         """La que vence primero, primero: en ese orden se pagan."""
         c = self._cuentas(empresa_id).c
         query = (
             select(
                 c.id, c.cliente_id, Cliente.nombre, Cliente.numero_identificacion, c.factura_id, c.numero, c.fecha,
-                c.vencimiento, c.valor, c.abonado, c.saldo,
+                c.vencimiento, c.valor, c.abonado, c.saldo, c.estado_factura,
             )
             .join(Cliente, Cliente.id == c.cliente_id)
             .order_by(c.vencimiento, c.creado, c.id)
         )
         if cliente_id:
             query = query.where(c.cliente_id == cliente_id)
+        if factura_id:
+            query = query.where(c.factura_id == factura_id)
         if solo_pendientes:
             query = query.where(c.saldo > 0)
         return [Cuenta(*fila) for fila in self.db.execute(query)]

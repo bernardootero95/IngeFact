@@ -14,6 +14,7 @@ AVISO_REMISION = (
 
 class ConfiguracionPuntoVentaResponse(BaseModel):
     remisiones_activas: bool
+    control_credito: bool
     aviso_remision: str
     version_aviso: str
 
@@ -22,3 +23,7 @@ class ConfigurarRemisionesRequest(BaseModel):
     activas: bool
     # La version del aviso que se mostro y se acepto; obligatoria al activar.
     version_aviso: str | None = None
+
+
+class ConfigurarControlCreditoRequest(BaseModel):
+    activo: bool

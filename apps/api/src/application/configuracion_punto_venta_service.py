@@ -21,11 +21,21 @@ class ConfiguracionPuntoVentaService:
         self.db = db
 
     def obtener(self, empresa_id: uuid.UUID) -> ConfiguracionPuntoVentaResponse:
+        empresa = self.db.get(Empresa, empresa_id)
         return ConfiguracionPuntoVentaResponse(
-            remisiones_activas=self.db.get(Empresa, empresa_id).remisiones_activas,
+            remisiones_activas=empresa.remisiones_activas,
+            control_credito=empresa.control_credito,
             aviso_remision=AVISO_REMISION,
             version_aviso=VERSION_AVISO_REMISION,
         )
+
+    def configurar_control_credito(self, empresa_id: uuid.UUID, activo: bool) -> ConfiguracionPuntoVentaResponse:
+        """Apagarlo no borra nada: al volver a activarlo siguen los cupos, las
+        cuentas y los abonos."""
+        verificar_plan_vigente(self.db, empresa_id, PRODUCTO_PUNTO_VENTA)
+        self.db.get(Empresa, empresa_id).control_credito = activo
+        self.db.commit()
+        return self.obtener(empresa_id)
 
     def configurar_remisiones(
         self,

@@ -1,5 +1,6 @@
 """Lo que una factura a credito le hace a la deuda del cliente. Solo aplica a
-las empresas con Punto de venta; a las demas no les cambia nada."""
+las empresas que activaron el control de credito (viene con Punto de venta); a
+las demas no les cambia nada."""
 
 import logging
 import uuid
@@ -13,13 +14,21 @@ from src.application.suscripcion_service import motivo_plan_no_vigente, obtener_
 from src.domain.credito import CERO
 from src.domain.factura import FORMA_PAGO_CREDITO
 from src.domain.producto_suscripcion import PRODUCTO_PUNTO_VENTA
-from src.infrastructure.db.models import Cliente, CuentaCobrar, Factura
+from src.infrastructure.db.models import Cliente, CuentaCobrar, Empresa, Factura
 
 logger = logging.getLogger(__name__)
 
 
 def formatear_pesos(valor) -> str:
     return f"${valor:,.0f}".replace(",", ".")
+
+
+def controla_credito(db: Session, empresa_id: uuid.UUID) -> bool:
+    """Con el plan vencido lo sigue viendo; sin el paquete, no."""
+    return (
+        db.get(Empresa, empresa_id).control_credito
+        and obtener_suscripcion_activa(db, empresa_id, PRODUCTO_PUNTO_VENTA) is not None
+    )
 
 
 class CreditoFacturas:
@@ -29,6 +38,8 @@ class CreditoFacturas:
     def exigir_credito(self, factura: Factura) -> None:
         """Con Punto de venta vencido no se bloquea: la empresa ya no puede
         autorizar clientes y se quedaria sin poder facturar."""
+        if not controla_credito(self.db, factura.empresa_id):
+            return
         if motivo_plan_no_vigente(self.db, factura.empresa_id, PRODUCTO_PUNTO_VENTA) is None:
             self.exigir_cupo(factura.empresa_id, factura.cliente, factura.total)
 
@@ -66,7 +77,7 @@ class CreditoFacturas:
                 self.db.delete(cuenta)
             return
         if cuenta is None:
-            if obtener_suscripcion_activa(self.db, factura.empresa_id, PRODUCTO_PUNTO_VENTA) is None:
+            if not controla_credito(self.db, factura.empresa_id):
                 return
             cuenta = CuentaCobrar(empresa_id=factura.empresa_id, factura_id=factura.id)
             self.db.add(cuenta)

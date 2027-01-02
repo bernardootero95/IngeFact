@@ -166,6 +166,7 @@ class EmpresaDetailResponse(BaseModel):
     # Paquete de Documentos.
     suscripcion: SuscripcionResponse | None = None
     punto_venta: SuscripcionPuntoVentaResponse | None = None
+    control_credito: bool = False
     # Nombre del usuario de acceso; None = la empresa no tiene (vino del sync
     # con Alegra) y todavia no puede iniciar sesion.
     usuario_nombre: str | None = None
@@ -217,6 +218,7 @@ class EmpresaDetailResponse(BaseModel):
             creado=empresa.creado,
             suscripcion=suscripcion_response,
             punto_venta=punto_venta,
+            control_credito=empresa.control_credito,
             usuario_nombre=usuario_nombre,
         )
 

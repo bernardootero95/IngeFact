@@ -35,6 +35,7 @@ def upgrade() -> None:
     op.add_column(
         "empresas", sa.Column("remisiones_activas", sa.Boolean(), nullable=False, server_default="false")
     )
+    op.add_column("empresas", sa.Column("control_credito", sa.Boolean(), nullable=False, server_default="false"))
     op.add_column("clientes", sa.Column("credito_activo", sa.Boolean(), nullable=False, server_default="false"))
     op.add_column("clientes", sa.Column("credito_cupo", DINERO))
     op.add_column("clientes", sa.Column("credito_plazo_dias", sa.Integer()))
@@ -90,5 +91,6 @@ def downgrade() -> None:
     op.drop_table("cuentas_cobrar")
     for columna in ("credito_plazo_dias", "credito_cupo", "credito_activo"):
         op.drop_column("clientes", columna)
+    op.drop_column("empresas", "control_credito")
     op.drop_column("empresas", "remisiones_activas")
     op.drop_column("productos", "precio_venta")

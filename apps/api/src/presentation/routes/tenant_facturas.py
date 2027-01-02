@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from src.application.factura_service import FacturaService
+from src.application.pago_facturas import PagoFacturas
 from src.core.dependencies import CurrentTenant, get_current_tenant
 from src.domain.factura import (
     ActualizarFacturaRequest,
@@ -13,12 +14,13 @@ from src.domain.factura import (
     FacturaResponse,
 )
 from src.domain.envio_correo import EnviarPorCorreoRequest
+from src.domain.pago_factura import FacturaConPagoListItemResponse, FacturaConPagoResponse
 from src.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/api/v1/tenant/facturas", tags=["tenant"])
 
 
-@router.get("", response_model=list[FacturaListItemResponse])
+@router.get("", response_model=list[FacturaConPagoListItemResponse])
 def listar_facturas(
     estado: str | None = None,
     cliente_id: uuid.UUID | None = None,
@@ -26,17 +28,22 @@ def listar_facturas(
     tenant: CurrentTenant = Depends(get_current_tenant),
 ):
     facturas = FacturaService(db).listar(tenant.empresa_id, estado=estado, cliente_id=cliente_id)
-    return [FacturaListItemResponse.from_model(f) for f in facturas]
+    pagos = PagoFacturas(db).de(tenant.empresa_id, facturas)
+    return [
+        FacturaConPagoListItemResponse(**FacturaListItemResponse.from_model(f).model_dump(), pago=pagos.get(f.id))
+        for f in facturas
+    ]
 
 
-@router.get("/{factura_id}", response_model=FacturaResponse)
+@router.get("/{factura_id}", response_model=FacturaConPagoResponse)
 def obtener_factura(
     factura_id: uuid.UUID,
     db: Session = Depends(get_db),
     tenant: CurrentTenant = Depends(get_current_tenant),
 ):
     factura = FacturaService(db).obtener(tenant.empresa_id, factura_id)
-    return FacturaResponse.from_model(factura)
+    pago = PagoFacturas(db).de(tenant.empresa_id, [factura]).get(factura.id)
+    return FacturaConPagoResponse(**FacturaResponse.from_model(factura).model_dump(), pago=pago)
 
 
 @router.post("", response_model=FacturaResponse, status_code=201)

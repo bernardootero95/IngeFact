@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from src.application.credito_facturas import formatear_pesos
+from src.application.credito_facturas import controla_credito, formatear_pesos
 from src.application.saldos_credito import Resumen, SaldosCredito
 from src.application.suscripcion_service import verificar_plan_vigente
 from src.core.tiempo import ahora_colombia, hoy_colombia
@@ -133,10 +133,18 @@ class CreditoService:
 
     # --- Cambios -------------------------------------------------------------
 
+    def _verificar_cambios(self, empresa_id: uuid.UUID) -> None:
+        verificar_plan_vigente(self.db, empresa_id, PRODUCTO_PUNTO_VENTA)
+        if not controla_credito(self.db, empresa_id):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "El control de crédito está apagado. Actívalo en Configuración, Punto de venta.",
+            )
+
     def autorizar(
         self, empresa_id: uuid.UUID, cliente_id: uuid.UUID, data: AutorizarCreditoRequest
     ) -> CreditoDetalleResponse:
-        verificar_plan_vigente(self.db, empresa_id, PRODUCTO_PUNTO_VENTA)
+        self._verificar_cambios(empresa_id)
         cliente = self._cliente(empresa_id, cliente_id, bloquear=True)
         if data.activo and cliente.numero_identificacion == IDENTIFICACION_CONSUMIDOR_FINAL:
             raise HTTPException(
@@ -153,7 +161,7 @@ class CreditoService:
     def abonar(
         self, empresa_id: uuid.UUID, cliente_id: uuid.UUID, data: AbonoRequest, usuario_id: uuid.UUID
     ) -> CreditoDetalleResponse:
-        verificar_plan_vigente(self.db, empresa_id, PRODUCTO_PUNTO_VENTA)
+        self._verificar_cambios(empresa_id)
         # Un abono a la vez por cliente: dos juntos podrian pagar lo mismo.
         self._cliente(empresa_id, cliente_id, bloquear=True)
         existente = self.db.get(Abono, data.id)
@@ -161,9 +169,10 @@ class CreditoService:
             if (existente.empresa_id, existente.cliente_id) != (empresa_id, cliente_id):
                 raise HTTPException(status.HTTP_409_CONFLICT, "No se pudo registrar el abono. Inténtalo de nuevo.")
             return self.detalle(empresa_id, cliente_id)
+        aplicaciones = self._repartir(empresa_id, cliente_id, data.valor)
         abono = Abono(
-            empresa_id=empresa_id, cliente_id=cliente_id, usuario_id=usuario_id, **data.model_dump(),
-            aplicaciones=self._repartir(empresa_id, cliente_id, data.valor),
+            empresa_id=empresa_id, cliente_id=cliente_id, usuario_id=usuario_id,
+            **data.model_dump() | {"valor": sum(a.valor for a in aplicaciones)}, aplicaciones=aplicaciones,
         )
         self.db.add(abono)
         try:
@@ -176,7 +185,8 @@ class CreditoService:
     def _repartir(self, empresa_id: uuid.UUID, cliente_id: uuid.UUID, valor: Decimal) -> list[AbonoAplicacion]:
         cuentas = self.saldos.cuentas(empresa_id, cliente_id, solo_pendientes=True)
         deuda = sum((c.saldo for c in cuentas), CERO)
-        if valor > deuda:
+        # El IVA deja centavos: quien debe 23.999,99 paga 24.000 y queda a paz y salvo.
+        if valor >= deuda + 1 or not deuda:
             mensaje = f"El abono supera lo que debe: {formatear_pesos(deuda)}." if deuda else "Este cliente no te debe nada."
             raise HTTPException(status.HTTP_409_CONFLICT, mensaje)
         aplicaciones = []
@@ -191,7 +201,7 @@ class CreditoService:
     def anular_abono(
         self, empresa_id: uuid.UUID, abono_id: uuid.UUID, data: AnularAbonoRequest
     ) -> CreditoDetalleResponse:
-        verificar_plan_vigente(self.db, empresa_id, PRODUCTO_PUNTO_VENTA)
+        self._verificar_cambios(empresa_id)
         abono = self.db.execute(
             select(Abono).where(Abono.id == abono_id, Abono.empresa_id == empresa_id).with_for_update()
         ).scalar_one_or_none()

@@ -48,6 +48,8 @@ class Empresa(Base):
     # Ventas de la caja sin factura electronica. Activarlas exige aceptar el
     # aviso legal (queda en aceptaciones_legales).
     remisiones_activas: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Con cupo, plazo y abonos por cliente. Apagado, las facturas a credito solo se envian.
+    control_credito: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado: Mapped[datetime] = mapped_column(

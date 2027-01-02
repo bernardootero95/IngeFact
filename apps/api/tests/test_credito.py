@@ -19,10 +19,18 @@ from src.domain.credito import AbonoRequest, AnularAbonoRequest, AutorizarCredit
 from src.domain.factura import ActualizarFacturaRequest, LineaFacturaRequest
 from src.domain.nota_credito import CrearNotaCreditoRequest, LineaNotaCreditoRequest
 from src.infrastructure.db.models import Cliente, CuentaCobrar, Suscripcion
-from tests.test_inventario import _Alegra, _borrador, _crear_empresa, _producto, _usuario
+from tests.test_inventario import _Alegra, _borrador, _producto, _usuario
+from tests.test_inventario import _crear_empresa as _crear_empresa_base
 
 HOY = hoy_colombia()
 EN_UN_MES = HOY + timedelta(days=30)
+
+
+def _crear_empresa(db, *args, control=True, **extra):
+    empresa = _crear_empresa_base(db, *args, **extra)
+    empresa.control_credito = control
+    db.commit()
+    return empresa
 
 
 @pytest.fixture
@@ -199,12 +207,23 @@ def test_no_se_abona_mas_de_lo_que_debe_ni_dos_veces_el_mismo(db_session, empres
     assert "no te debe nada" in exc.value.detail
     _fiar(db_session, alegra, empresa, _producto(db_session, empresa))
     with pytest.raises(HTTPException) as exc:
-        _abonar(db_session, empresa, 5_001)
+        _abonar(db_session, empresa, 5_002)
     assert "supera lo que debe: $5.000" in exc.value.detail
     clave = uuid.uuid4()
     _abonar(db_session, empresa, 2_000, id=clave)
     repetido = _abonar(db_session, empresa, 2_000, id=clave)
     assert repetido.saldo == 3_000 and len(repetido.abonos) == 1
+
+
+def test_pagar_en_pesos_cerrados_salda_los_centavos_del_iva(db_session, empresa, alegra):
+    _autorizar(db_session, empresa)
+    producto = _producto(db_session, empresa, precio=10084.03, tributo="01", tarifa_impuesto=19)
+    _fiar(db_session, alegra, empresa, producto, 2)
+    assert _detalle(db_session, empresa).saldo == 23_999.99
+    with pytest.raises(HTTPException):
+        _abonar(db_session, empresa, 24_001)
+    detalle = _abonar(db_session, empresa, 24_000)
+    assert (detalle.saldo, detalle.a_favor, detalle.abonos[0].valor) == (0, 0, 23_999.99)
 
 
 def test_anular_un_abono_devuelve_la_deuda(db_session, empresa, alegra):
@@ -310,8 +329,88 @@ def test_exporta_cuentas_y_abonos(db_session, empresa, alegra):
     _fiar(db_session, alegra, empresa, _producto(db_session, empresa))
     _abonar(db_session, empresa, 1_000)
     libro = load_workbook(BytesIO(ExportacionService(db_session).libro_excel(empresa.id)))
-    assert [c.value for c in libro["Cuentas por cobrar"][2]][5:] == [5_000, 1_000, 4_000]
+    assert [c.value for c in libro["Cuentas por cobrar"][2]][5:] == [5_000, 1_000, 4_000, "Abonada"]
     assert libro["Abonos"]["E2"].value == "Efectivo"
+
+
+# --- Control apagado y estado de pago ----------------------------------------
+
+
+def _configurar(api_client, db, empresa, activo):
+    return api_client.put(
+        "/api/v1/tenant/punto-venta/control-credito", json={"activo": activo}, headers=_cabecera(db, empresa)
+    )
+
+
+def test_con_el_control_apagado_las_facturas_a_credito_solo_se_envian(api_client, db_session, alegra):
+    empresa = _crear_empresa(db_session, control=False)
+    factura = _fiar(db_session, alegra, empresa, _producto(db_session, empresa))
+    assert factura.estado == "aceptada"
+    assert db_session.query(CuentaCobrar).count() == 0
+    ruta, cabecera = f"/api/v1/tenant/facturas/{factura.id}", _cabecera(db_session, empresa)
+    assert api_client.get(ruta, headers=cabecera).json()["pago"] is None
+    for cambio in (lambda: _autorizar(db_session, empresa), lambda: _abonar(db_session, empresa, 1)):
+        with pytest.raises(HTTPException) as exc:
+            cambio()
+        assert "apagado" in exc.value.detail
+
+    # Al activarlo, de las que ya se habian enviado no se sabe si las pagaron.
+    assert _configurar(api_client, db_session, empresa, True).json()["control_credito"] is True
+    assert api_client.get("/api/v1/tenant/empresa", headers=cabecera).json()["control_credito"] is True
+    assert api_client.get(ruta, headers=cabecera).json()["pago"]["estado"] == "sin_seguimiento"
+
+
+def test_apagar_el_control_conserva_la_deuda(api_client, db_session, empresa, alegra):
+    producto = _producto(db_session, empresa)
+    _autorizar(db_session, empresa, cupo=5_000)
+    _fiar(db_session, alegra, empresa, producto)
+    _configurar(api_client, db_session, empresa, False)
+    _fiar(db_session, alegra, empresa, producto)
+    _configurar(api_client, db_session, empresa, True)
+    assert _detalle(db_session, empresa).saldo == 5_000
+
+
+def test_el_control_solo_se_cambia_con_el_plan_vigente(api_client, db_session):
+    vencida = _crear_empresa(db_session, vence=date(2026, 6, 1), control=False)
+    assert _configurar(api_client, db_session, vencida, True).status_code == 409
+    sin_paquete = _crear_empresa(db_session, nit="800111222", punto_venta=False)
+    assert _configurar(api_client, db_session, sin_paquete, True).status_code == 403
+
+
+def test_el_estado_de_pago_es_aparte_del_de_la_dian(api_client, db_session, empresa, alegra):
+    producto = _producto(db_session, empresa)
+    _autorizar(db_session, empresa)
+    cabecera = _cabecera(db_session, empresa)
+
+    def pagos():
+        filas = api_client.get("/api/v1/tenant/facturas", headers=cabecera).json()
+        return {f["id"]: (f["estado"], f["pago"] and f["pago"]["estado"]) for f in filas}
+
+    borrador = _borrador(db_session, empresa, (producto, 1))
+    contado = _borrador(db_session, empresa, (producto, 1))
+    FacturaService(db_session, alegra).enviar(empresa.id, contado.id, "1", "10")
+    vencida = _fiar(db_session, alegra, empresa, producto, vence=HOY - timedelta(days=1))
+    vigente = _fiar(db_session, alegra, empresa, producto, vence=HOY)
+    otra = _fiar(db_session, alegra, empresa, producto, 2, vence=EN_UN_MES)
+    alegra.estado = "REJECTED"
+    rechazada = _fiar(db_session, alegra, empresa, producto)
+    alegra.estado = "ACCEPTED"
+    assert pagos() == {
+        str(borrador.id): ("borrador", None),
+        str(contado.id): ("aceptada", "pagada"),
+        str(vencida.id): ("aceptada", "vencida"),
+        str(vigente.id): ("aceptada", "vigente"),
+        str(otra.id): ("aceptada", "vigente"),
+        str(rechazada.id): ("rechazada", None),
+    }
+
+    _abonar(db_session, empresa, 12_000)
+    assert [pagos()[str(f.id)][1] for f in (vencida, vigente, otra)] == ["pagada", "pagada", "abonada"]
+    pago = api_client.get(f"/api/v1/tenant/facturas/{otra.id}", headers=cabecera).json()["pago"]
+    assert (pago["valor"], pago["abonado"], pago["saldo"], pago["vencimiento"]) == (10_000, 2_000, 8_000, str(EN_UN_MES))
+
+    NotaCreditoService(db_session, alegra).anular_factura(empresa.id, otra.id)
+    assert pagos()[str(otra.id)] == ("anulada", "anulada")
 
 
 # --- Remisiones --------------------------------------------------------------
