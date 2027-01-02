@@ -248,3 +248,19 @@ export {
   anularAbono,
 } from "./services/creditos.js";
 export { getConfiguracionPuntoVenta, configurarRemisiones, configurarControlCredito } from "./services/puntoVenta.js";
+export {
+  getEstadoCaja,
+  listTurnos,
+  getTurno,
+  abrirTurno,
+  registrarMovimientoCaja,
+  cerrarTurno,
+  buscarProductosCaja,
+  consultarProductosVigentes,
+  actualizarPrecioCaja,
+  listCambiosPrecio,
+  listVentas,
+  getVenta,
+  crearVenta,
+  reenviarVenta,
+} from "./services/caja.js";

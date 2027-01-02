@@ -4,6 +4,7 @@ import { aceptarTerminos } from "@ingefact/core-api";
 import { AuthLayout, Button, FormAlert, LEGAL_LINKS } from "@ingefact/ui";
 import { useAuthStore } from "../store/authStore";
 import logo from "../../../assets/logo.png";
+import { rutaInicio } from "../../../utils/rutaInicio";
 
 /**
  * Aceptacion obligatoria de terminos y politica de datos antes de usar la
@@ -22,7 +23,7 @@ export default function AcceptTermsPage() {
   const [error, setError] = useState(null);
 
   if (!profile?.terminos_pendientes) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={rutaInicio()} replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -33,7 +34,7 @@ export default function AcceptTermsPage() {
     try {
       await aceptarTerminos(profile.version_terminos);
       markTermsAccepted();
-      navigate("/dashboard", { replace: true });
+      navigate(rutaInicio(), { replace: true });
     } catch (err) {
       setError(err.message);
       setLoading(false);

@@ -25,6 +25,7 @@ const ESTADO_LABEL = {
   borrador: "Borrador — aún no enviada a la DIAN",
   aceptada: "Aceptada por la DIAN",
   rechazada: "Rechazada por la DIAN",
+  pendiente: "Por enviar a la DIAN",
   enviada: "Enviada, esperando respuesta de la DIAN",
 };
 

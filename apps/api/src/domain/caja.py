@@ -160,6 +160,10 @@ class ProductoCajaResponse(BaseModel):
     exacto: bool = False
 
 
+class ProductosVigentesRequest(BaseModel):
+    ids: list[uuid.UUID] = Field(max_length=MAX_LINEAS)
+
+
 class ActualizarPrecioRequest(BaseModel):
     precio: Dinero
 

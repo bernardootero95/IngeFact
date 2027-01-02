@@ -81,14 +81,14 @@ class VentaService:
         self.inventario = InventarioDocumentos(db)
 
     def crear(self, empresa_id: uuid.UUID, data: CrearVentaRequest, usuario_id: uuid.UUID) -> Venta:
-        if (repetida := self._repetida(empresa_id, data.id)) is not None:
+        if (repetida := self._repetida(empresa_id, data)) is not None:
             return repetida
         empresa = self.db.get(Empresa, empresa_id)
         self._exigir_tipo(empresa, data.tipo)
 
         # Desde aqui, una venta a la vez por caja.
         turno = TurnoService(self.db).exigir_abierto(empresa_id)
-        if (repetida := self._repetida(empresa_id, data.id)) is not None:
+        if (repetida := self._repetida(empresa_id, data)) is not None:
             return repetida
         if data.tipo == "factura":
             verificar_cupo_disponible(self.db, empresa_id, PRODUCTO_PUNTO_VENTA)
@@ -127,10 +127,15 @@ class VentaService:
 
     # --- Permisos ------------------------------------------------------------
 
-    def _repetida(self, empresa_id: uuid.UUID, venta_id: uuid.UUID) -> Venta | None:
-        venta = self.db.get(Venta, venta_id)
-        if venta is not None and venta.empresa_id != empresa_id:
+    def _repetida(self, empresa_id: uuid.UUID, data: CrearVentaRequest) -> Venta | None:
+        """La misma venta enviada otra vez porque no llego la respuesta."""
+        venta = self.db.get(Venta, data.id)
+        if venta is None:
+            return None
+        if venta.empresa_id != empresa_id:
             raise _conflicto("No se pudo registrar la venta. Inténtalo de nuevo.")
+        if (venta.tipo, venta.total, len(venta.lineas)) != (data.tipo, data.total, len(data.lineas)):
+            raise _conflicto(f"Esta venta ya quedó registrada como {venta.numero}. Empieza una nueva para lo que cambiaste.")
         return venta
 
     def _exigir_tipo(self, empresa: Empresa, tipo: str) -> None:

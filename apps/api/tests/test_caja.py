@@ -268,6 +268,8 @@ def test_repetir_el_envio_no_vende_dos_veces(db_session, empresa, cafe):
     servicio, usuario = VentaService(db_session), _usuario(db_session, empresa).id
     assert servicio.crear(empresa.id, pedido, usuario).id == servicio.crear(empresa.id, pedido, usuario).id
     assert db_session.query(Venta).count() == 1 and _hay(db_session, cafe) == 9
+    cambiada = pedido.model_copy(update={"total": Decimal(24000)})
+    assert "ya quedó registrada como CJ1" in _error(servicio.crear, empresa.id, cambiada, usuario)
     otra = _crear_empresa(db_session, "900000002")
     _error(servicio.crear, otra.id, pedido, _usuario(db_session, otra).id)
 
@@ -425,6 +427,9 @@ def test_el_lector_encuentra_primero_el_codigo_exacto(db_session, empresa, cafe)
     assert [(p.nombre, p.exacto) for p in resultados] == [("Zumo", True), ("Agua 770", False)]
     assert ProductosCaja(db_session).buscar(empresa.id, "cafe")[0].exacto is True
     assert ProductosCaja(db_session).buscar(empresa.id, "%") == []
+    ajeno = _producto(db_session, _crear_empresa(db_session, "900000009"), "X")
+    vigentes = ProductosCaja(db_session).vigentes(empresa.id, [cafe.id, ajeno.id])
+    assert [(p.nombre, p.precio) for p in vigentes] == [("Producto CAFE", 12000)]
 
 
 # --- Credito -----------------------------------------------------------------

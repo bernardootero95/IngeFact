@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.application.producto_service import ProductoService
@@ -29,12 +29,7 @@ class ProductosCaja:
     def buscar(self, empresa_id: uuid.UUID, texto: str | None = None) -> list[ProductoCajaResponse]:
         """Primero el que tiene ese codigo exacto (el lector), despues por nombre."""
         texto = (texto or "").strip()
-        query = (
-            select(Producto, Existencia)
-            .outerjoin(Existencia, and_(Existencia.producto_id == Producto.id, Existencia.activa))
-            .where(Producto.empresa_id == empresa_id, Producto.eliminado.is_(None))
-            .limit(MAX_RESULTADOS)
-        )
+        query = self._catalogo(empresa_id).limit(MAX_RESULTADOS)
         if texto:
             patron = f"%{_escapar(texto)}%"
             barras, codigo = Producto.codigo_barras == texto, func.lower(Producto.codigo) == texto.lower()
@@ -43,6 +38,19 @@ class ProductosCaja:
             ).order_by(case((barras, 0), (codigo, 1), else_=2))
         filas = self.db.execute(query.order_by(Producto.nombre, Producto.id)).all()
         return [self._producto(producto, existencia, texto) for producto, existencia in filas]
+
+    def vigentes(self, empresa_id: uuid.UUID, ids: list[uuid.UUID]) -> list[ProductoCajaResponse]:
+        """Los del carrito como estan hoy; los eliminados no vienen."""
+        filas = self.db.execute(self._catalogo(empresa_id).where(Producto.id.in_(ids))).all()
+        return [self._producto(producto, existencia) for producto, existencia in filas]
+
+    @staticmethod
+    def _catalogo(empresa_id: uuid.UUID) -> Select:
+        return (
+            select(Producto, Existencia)
+            .outerjoin(Existencia, and_(Existencia.producto_id == Producto.id, Existencia.activa))
+            .where(Producto.empresa_id == empresa_id, Producto.eliminado.is_(None))
+        )
 
     def obtener(self, empresa_id: uuid.UUID, producto_id: uuid.UUID) -> ProductoCajaResponse:
         producto = ProductoService(self.db).obtener(empresa_id, producto_id)

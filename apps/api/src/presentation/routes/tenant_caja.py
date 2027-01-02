@@ -20,6 +20,7 @@ from src.domain.caja import (
     FiltroVentas,
     MovimientoCajaRequest,
     ProductoCajaResponse,
+    ProductosVigentesRequest,
     ReenviarVentaRequest,
     TurnoResponse,
     TurnosResponse,
@@ -86,6 +87,13 @@ def buscar_productos(
     search: str | None = Busqueda, db: Session = Depends(get_db), tenant: CurrentTenant = Depends(con_punto_venta)
 ):
     return ProductosCaja(db).buscar(tenant.empresa_id, search)
+
+
+@router.post("/productos/vigentes", response_model=list[ProductoCajaResponse])
+def consultar_vigentes(
+    body: ProductosVigentesRequest, db: Session = Depends(get_db), tenant: CurrentTenant = Depends(con_punto_venta)
+):
+    return ProductosCaja(db).vigentes(tenant.empresa_id, body.ids)
 
 
 @router.put("/productos/{producto_id}/precio", response_model=ProductoCajaResponse)

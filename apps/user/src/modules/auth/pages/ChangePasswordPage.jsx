@@ -5,6 +5,7 @@ import { isStrongPassword } from "@ingefact/utils";
 import { useAuthStore } from "../store/authStore";
 import logo from "../../../assets/logo.png";
 import { AuthLayout, Button, FieldError, FormAlert, PasswordInput } from "@ingefact/ui";
+import { rutaInicio } from "../../../utils/rutaInicio";
 
 function validateNewPassword(value) {
   if (!value) return "La contraseña es obligatoria.";
@@ -33,7 +34,7 @@ export default function ChangePasswordPage() {
   // Si ya cambio la clave (o entro aqui manualmente sin necesitarlo), no hay
   // nada que forzar -- lo mandamos al dashboard.
   if (!debeCambiarPassword) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={rutaInicio()} replace />;
   }
 
   const handleCurrentChange = (e) => {
@@ -76,7 +77,7 @@ export default function ChangePasswordPage() {
     try {
       const tokens = await changePassword(currentPassword, newPassword);
       markPasswordChanged(tokens);
-      navigate("/dashboard", { replace: true });
+      navigate(rutaInicio(), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

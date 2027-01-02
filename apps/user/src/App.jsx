@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useAuthStore } from "./modules/auth/store/authStore";
 import { EmpresaProvider } from "./context/EmpresaProvider";
 import PlanGate from "./modules/plan/components/PlanGate";
+import { rutaInicio } from "./utils/rutaInicio";
 
 import Login from "./modules/auth/pages/Login";
 import ForgotPassword from "./modules/auth/pages/ForgotPassword";
@@ -13,6 +14,14 @@ import Dashboard from "./modules/dashboard/pages/Dashboard";
 import CreditsPage from "./modules/credits/pages/CreditsPage";
 import CreditNewPage from "./modules/credits/pages/CreditNewPage";
 import CreditClientPage from "./modules/credits/pages/CreditClientPage";
+import CajaLayout from "./modules/caja/components/CajaLayout";
+import VenderPage from "./modules/caja/pages/VenderPage";
+import CobrarPage from "./modules/caja/pages/CobrarPage";
+import VentaPage from "./modules/caja/pages/VentaPage";
+import VentasPage from "./modules/caja/pages/VentasPage";
+import TurnoPage from "./modules/caja/pages/TurnoPage";
+import TurnoDetallePage from "./modules/caja/pages/TurnoDetallePage";
+import PreciosPage from "./modules/caja/pages/PreciosPage";
 import PuntoVentaSettingsPage from "./modules/settings/pages/PuntoVentaSettingsPage";
 import PurchasesPage from "./modules/purchases/pages/PurchasesPage";
 import PurchaseCufePage from "./modules/purchases/pages/PurchaseCufePage";
@@ -143,6 +152,23 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/caja"
+          element={
+            <ProtectedRoute>
+              <CajaLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<VenderPage />} />
+          <Route path="cobrar" element={<CobrarPage />} />
+          <Route path="ventas" element={<VentasPage />} />
+          <Route path="ventas/:id" element={<VentaPage />} />
+          <Route path="turno" element={<TurnoPage />} />
+          <Route path="turnos/:id" element={<TurnoDetallePage />} />
+          <Route path="precios" element={<PreciosPage />} />
+        </Route>
 
         <Route
           path="/quotes"
@@ -747,8 +773,8 @@ export default function App() {
           }
         />
 
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/" element={<Navigate to={rutaInicio()} replace />} />
+        <Route path="*" element={<Navigate to={rutaInicio()} replace />} />
       </Routes>
     </BrowserRouter>
   );

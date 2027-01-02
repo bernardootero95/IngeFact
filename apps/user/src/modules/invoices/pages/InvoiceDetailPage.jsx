@@ -30,6 +30,7 @@ const nombreCatalogo = (catalogo, code) => catalogo.find((item) => item.code ===
 
 const ESTADO_INFO = {
   borrador: { label: "Borrador", classes: "bg-neutralCustom-100 text-neutralCustom-600" },
+  pendiente: { label: "Por enviar a la DIAN", classes: "bg-amber-50 text-amber-700" },
   enviada: { label: "Enviada a la DIAN", classes: "bg-fiscal-info/10 text-fiscal-info" },
   aceptada: { label: "Aceptada por la DIAN", classes: "bg-brand-50 text-brand-600" },
   rechazada: { label: "Rechazada por la DIAN", classes: "bg-fiscal-danger/10 text-fiscal-danger" },
@@ -274,7 +275,15 @@ export default function InvoiceDetailPage() {
                 )}
 
                 <div className="flex flex-wrap gap-3">
-                  {(factura.estado === "borrador" || factura.estado === "rechazada") && (
+                  {factura.caja_id && (
+                    <Button
+                      onClick={() => navigate(`/caja/ventas?buscar=${encodeURIComponent(factura.numero_completo)}`)}
+                      variant={factura.estado === "rechazada" ? "primary" : "secondary"}
+                    >
+                      {factura.estado === "rechazada" ? "Corregir en la caja" : "Ver en la caja"}
+                    </Button>
+                  )}
+                  {!factura.caja_id && (factura.estado === "borrador" || factura.estado === "rechazada") && (
                     <>
                       <Button
                         onClick={() => navigate(`/invoices/${id}/edit`)}

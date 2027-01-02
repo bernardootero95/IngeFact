@@ -30,6 +30,7 @@ const formatCOP = (value) =>
 
 const ESTADOS = [
   { value: "borrador", label: "Borrador" },
+  { value: "pendiente", label: "Por enviar" },
   { value: "enviada", label: "Enviada" },
   { value: "aceptada", label: "Aceptada" },
   { value: "rechazada", label: "Rechazada" },
@@ -38,6 +39,7 @@ const ESTADOS = [
 
 const ESTADO_BADGE = {
   borrador: "bg-neutralCustom-100 text-neutralCustom-600",
+  pendiente: "bg-amber-50 text-amber-700",
   enviada: "bg-fiscal-info/10 text-fiscal-info",
   aceptada: "bg-brand-50 text-brand-600",
   rechazada: "bg-fiscal-danger/10 text-fiscal-danger",
@@ -46,6 +48,7 @@ const ESTADO_BADGE = {
 
 const ESTADO_LABEL = {
   borrador: "Borrador",
+  pendiente: "Por enviar",
   enviada: "Enviada",
   aceptada: "Aceptada",
   rechazada: "Rechazada",
@@ -210,7 +213,7 @@ export default function InvoicesListPage() {
                               }
                             />
                           )}
-                          {(f.estado === "borrador" || f.estado === "rechazada") && (
+                          {!f.caja_id && (f.estado === "borrador" || f.estado === "rechazada") && (
                             <IconButton
                               title={f.estado === "rechazada" ? "Corregir y reenviar" : "Continuar editando"}
                               onClick={() => navigate(`/invoices/${f.id}/edit`)}
@@ -226,7 +229,7 @@ export default function InvoicesListPage() {
                             </IconButton>
                           )}
                           <DuplicarAccion onDuplicar={() => handleDuplicar(f)} />
-                          {(f.estado === "borrador" || f.estado === "rechazada") && (
+                          {!f.caja_id && (f.estado === "borrador" || f.estado === "rechazada") && (
                             <EliminarBorradorAccion
                               mensaje="¿Eliminar este borrador de factura?"
                               onEliminar={() => handleEliminar(f)}

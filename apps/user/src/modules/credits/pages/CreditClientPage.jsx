@@ -90,7 +90,7 @@ export default function CreditClientPage() {
           </section>
           {(credito.activo || credito.saldo > 0) && (
             <section aria-labelledby="debe" className={TARJETA}>
-              <h3 id="debe" className={`${TITULO} px-6 py-4`}>Facturas por cobrar</h3>
+              <h3 id="debe" className={`${TITULO} px-6 py-4`}>Por cobrar</h3>
               <CuentasPendientes cuentas={credito.cuentas} />
             </section>
           )}

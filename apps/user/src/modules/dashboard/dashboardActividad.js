@@ -51,6 +51,7 @@ export function resumenPorTipo(conteo = {}) {
 
 export const ESTADO_DOCUMENTO = {
   borrador: { etiqueta: "Borrador", clase: "bg-neutralCustom-100 text-neutralCustom-600" },
+  pendiente: { etiqueta: "Por enviar", clase: "bg-amber-50 text-amber-700" },
   enviada: { etiqueta: "En validación", clase: "bg-fiscal-info/10 text-fiscal-info" },
   aceptada: { etiqueta: "Aceptada", clase: "bg-brand-50 text-brand-700" },
   rechazada: { etiqueta: "Rechazada", clase: "bg-fiscal-danger/10 text-fiscal-danger" },
