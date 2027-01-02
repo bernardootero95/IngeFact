@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { isValidEmail } from "@ingefact/utils";
+import { isValidEmail, mensajeErrorIngreso } from "@ingefact/utils";
 import Button from "./Button.jsx";
 import AuthLayout from "./AuthLayout.jsx";
 import PasswordInput from "./PasswordInput.jsx";
@@ -25,7 +25,6 @@ export default function LoginForm({
   emailPlaceholder = "ejemplo@ingefact.com",
   onSubmit,
   onSuccess,
-  mapError = (err) => err.message,
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,7 +63,7 @@ export default function LoginForm({
       setLoading(false);
       onSuccess?.();
     } catch (err) {
-      setError(mapError(err));
+      setError(mensajeErrorIngreso(err));
       setLoading(false);
     }
   };

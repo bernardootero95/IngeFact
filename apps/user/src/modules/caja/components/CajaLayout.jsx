@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { getEstadoCaja } from "@ingefact/core-api";
 import { SpinnerLoading } from "@ingefact/ui";
 import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
@@ -7,6 +7,7 @@ import { ErrorDeCarga } from "../../inventory/components/Avisos";
 import { PUNTO_VENTA, paqueteDe } from "../../plan/planEstado";
 import { CajaContext } from "../CajaContext";
 import { useCarrito } from "../useCarrito";
+import SinPuntoVenta from "./SinPuntoVenta";
 
 const SECCIONES = [
   { to: "/caja", label: "Vender", end: true },
@@ -92,8 +93,11 @@ function Caja({ empresa }) {
 
 /** Marco de la caja, a pantalla completa. Solo para empresas con el paquete de Punto de venta. */
 export default function CajaLayout() {
-  const { empresa, loading } = useCurrentEmpresa();
-  if (!empresa) return loading ? <SpinnerLoading text="Abriendo la caja..." /> : <Navigate to="/dashboard" replace />;
-  if (!paqueteDe(empresa, PUNTO_VENTA)) return <Navigate to="/dashboard" replace />;
+  const { empresa, loading, refetch } = useCurrentEmpresa();
+  if (!empresa) {
+    if (loading) return <SpinnerLoading text="Abriendo la caja..." />;
+    return <ErrorDeCarga onReintentar={() => refetch().catch(() => {})}>No se pudo abrir la caja.</ErrorDeCarga>;
+  }
+  if (!paqueteDe(empresa, PUNTO_VENTA)) return <SinPuntoVenta empresa={empresa} />;
   return <Caja key={empresa.id} empresa={empresa} />;
 }
