@@ -19,10 +19,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from src.application.inventario_service import descripcion_movimiento, numero_documento
+from src.application.saldos_credito import SaldosCredito
 from src.core.tiempo import ZONA_HORARIA_COLOMBIA, hoy_colombia
 from src.domain.cotizacion import estado_visible
 from src.domain.factura_recibida import ORIGEN_INGEFACT, TIPO_EVENTO_LABELS
+from src.domain.medio_pago import MEDIOS_PAGO
 from src.infrastructure.db.models import (
+    Abono,
     Cliente,
     Compra,
     CompraLinea,
@@ -112,7 +115,7 @@ class ExportacionService:
             self._empleados,
             self._productos,
         )
-        return [construir(empresa_id) for construir in constructores] + self._inventario(empresa_id) + self._compras(empresa_id)
+        return [construir(empresa_id) for construir in constructores] + self._inventario(empresa_id) + self._compras(empresa_id) + self._creditos(empresa_id)
 
     def _vigentes(self, modelo, empresa_id: uuid.UUID, *opciones, orden=None) -> list:
         query = select(modelo).where(modelo.empresa_id == empresa_id, modelo.eliminado.is_(None))
@@ -376,6 +379,39 @@ class ExportacionService:
                     for c, linea, p in filas
                 ),
             )
+        ]
+
+    def _creditos(self, empresa_id: uuid.UUID) -> list[Hoja]:
+        cuentas = SaldosCredito(self.db).cuentas(empresa_id)
+        abonos = self.db.execute(
+            select(Abono)
+            .where(Abono.empresa_id == empresa_id)
+            .options(selectinload(Abono.cliente), selectinload(Abono.usuario))
+            .order_by(Abono.fecha, Abono.creado)
+        ).scalars().all()
+        if not cuentas and not abonos:
+            return []
+        return [
+            Hoja(
+                "Cuentas por cobrar",
+                ("Cliente", "Identificación", "Factura", "Fecha", "Vencimiento", "Valor", "Abonado", "Saldo"),
+                (
+                    (c.cliente_nombre, c.cliente_identificacion, c.numero, c.fecha, c.vencimiento, c.valor, c.abonado,
+                     c.saldo)
+                    for c in cuentas
+                ),
+            ),
+            Hoja(
+                "Abonos",
+                ("Fecha", "Cliente", "Identificación", "Valor", "Medio de pago", "Nota", "Estado",
+                 "Motivo de anulación", "Usuario"),
+                (
+                    (a.fecha, a.cliente.nombre, a.cliente.numero_identificacion, a.valor, MEDIOS_PAGO[a.medio].nombre,
+                     a.nota, "Anulado" if a.anulado else "Vigente", a.motivo_anulacion,
+                     a.usuario.email if a.usuario else "")
+                    for a in abonos
+                ),
+            ),
         ]
 
     # --- Escritura ----------------------------------------------------------

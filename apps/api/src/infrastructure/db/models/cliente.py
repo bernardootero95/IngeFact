@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, func, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -42,6 +43,10 @@ class Cliente(Base):
     regimen: Mapped[str | None] = mapped_column(String(50))
     tributo: Mapped[str | None] = mapped_column(String(50))
     estado: Mapped[str] = mapped_column(String(20), nullable=False, default="activo")
+    # Ventas a credito (Punto de venta): sin autorizar, solo de contado.
+    credito_activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    credito_cupo: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    credito_plazo_dias: Mapped[int | None] = mapped_column(Integer)
 
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     actualizado: Mapped[datetime] = mapped_column(

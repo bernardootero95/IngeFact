@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from src.application.saldos_credito import SaldosCredito
 from src.domain.cliente import ActualizarClienteRequest, CrearClienteRequest
 from src.infrastructure.db.models import Cliente
 
@@ -81,6 +82,10 @@ class ClienteService:
 
     def eliminar(self, empresa_id: uuid.UUID, cliente_id: uuid.UUID) -> None:
         cliente = self.obtener(empresa_id, cliente_id)
+        if SaldosCredito(self.db).de_cliente(empresa_id, cliente_id).saldo > 0:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Este cliente te debe dinero. Registra sus abonos antes de eliminarlo."
+            )
         cliente.eliminado = datetime.now(timezone.utc)
         self.db.add(cliente)
         self.db.commit()
