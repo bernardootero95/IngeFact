@@ -15,7 +15,6 @@ export default function Login() {
       emailPlaceholder="ejemplo@ingefact.com"
       onSubmit={login}
       onSuccess={() => navigate("/admin/dashboard", { replace: true })}
-      mapError={(err) => err.message}
     />
   );
 }

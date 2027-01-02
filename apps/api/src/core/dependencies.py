@@ -17,7 +17,7 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 ESTADO_EMPRESA_SUSPENDIDA = "inactivo"
-MENSAJE_EMPRESA_SUSPENDIDA = "Tu empresa esta suspendida. Escribenos para reactivarla."
+MENSAJE_EMPRESA_SUSPENDIDA = "Tu empresa está suspendida. Escríbenos para reactivarla."
 
 
 def empresa_suspendida(db: Session, empresa_id: uuid.UUID) -> bool:

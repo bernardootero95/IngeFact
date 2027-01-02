@@ -16,7 +16,6 @@ export default function Login() {
       emailPlaceholder="admin@miempresa.com"
       onSubmit={login}
       onSuccess={() => navigate(rutaInicio(), { replace: true })}
-      mapError={() => "Credenciales incorrectas. Verifica tu correo y contraseña."}
     />
   );
 }
