@@ -47,6 +47,7 @@ from src.infrastructure.db.models import (
 
 ESTADO_LABELS = {
     "borrador": "Borrador",
+    "pendiente": "Por enviar a la DIAN",
     "enviada": "En validación DIAN",
     "aceptada": "Aceptada",
     "rechazada": "Rechazada",
@@ -395,7 +396,7 @@ class ExportacionService:
         return [
             Hoja(
                 "Cuentas por cobrar",
-                ("Cliente", "Identificación", "Factura", "Fecha", "Vencimiento", "Valor", "Abonado", "Saldo",
+                ("Cliente", "Identificación", "Documento", "Fecha", "Vencimiento", "Valor", "Abonado", "Saldo",
                  "Estado"),
                 (
                     (c.cliente_nombre, c.cliente_identificacion, c.numero, c.fecha, c.vencimiento, c.valor, c.abonado,

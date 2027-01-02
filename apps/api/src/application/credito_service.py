@@ -25,7 +25,7 @@ from src.domain.credito import (
 )
 from src.domain.medio_pago import MEDIOS_PAGO
 from src.domain.producto_suscripcion import PRODUCTO_PUNTO_VENTA
-from src.infrastructure.db.models import Abono, AbonoAplicacion, Cliente, CuentaCobrar, Factura
+from src.infrastructure.db.models import Abono, AbonoAplicacion, Cliente, CuentaCobrar, Factura, Venta
 
 POR_PAGINA = 50
 MAX_ABONOS = 100
@@ -95,7 +95,7 @@ class CreditoService:
         hoy = hoy_colombia()
         cuentas = [
             CuentaResponse(
-                id=c.id, factura_id=c.factura_id, numero=c.numero, fecha=c.fecha, vencimiento=c.vencimiento,
+                id=c.id, factura_id=c.factura_id, venta_id=c.venta_id, numero=c.numero, fecha=c.fecha, vencimiento=c.vencimiento,
                 valor=c.valor, abonado=c.abonado, saldo=c.saldo, dias_vencida=max((hoy - c.vencimiento).days, 0),
             )
             for c in self.saldos.cuentas(empresa_id, cliente_id, solo_pendientes=True)
@@ -116,8 +116,9 @@ class CreditoService:
         ).scalars().all()
         numeros = dict(
             self.db.execute(
-                select(CuentaCobrar.id, Factura.numero_completo)
-                .join(Factura, Factura.id == CuentaCobrar.factura_id)
+                select(CuentaCobrar.id, func.coalesce(Factura.numero_completo, Venta.numero))
+                .outerjoin(Factura, Factura.id == CuentaCobrar.factura_id)
+                .outerjoin(Venta, Venta.id == CuentaCobrar.venta_id)
                 .where(CuentaCobrar.id.in_([x.cuenta_id for a in abonos for x in a.aplicaciones]))
             ).all()
         )

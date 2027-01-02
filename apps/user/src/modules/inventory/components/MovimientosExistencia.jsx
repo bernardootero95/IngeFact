@@ -11,9 +11,11 @@ const TH = "px-6 py-3 font-semibold";
 function Movimiento({ m }) {
   const documento = m.compra_id
     ? `/purchases/${m.compra_id}`
-    : m.nota_credito_id
-      ? `/credit-notes/${m.nota_credito_id}`
-      : m.factura_id && `/invoices/${m.factura_id}`;
+    : m.venta_id
+      ? `/caja/ventas/${m.venta_id}`
+      : m.nota_credito_id
+        ? `/credit-notes/${m.nota_credito_id}`
+        : m.factura_id && `/invoices/${m.factura_id}`;
   const detalle = [m.nota, m.usuario].filter(Boolean).join(" · ");
   return (
     <tr className="align-top">

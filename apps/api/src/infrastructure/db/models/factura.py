@@ -7,7 +7,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.infrastructure.db.session import Base
 
-ESTADOS_FACTURA = ("borrador", "enviada", "aceptada", "rechazada", "anulada")
+# pendiente: vendida en la caja y con numero, esperando salir a la DIAN (ColaDian).
+ESTADOS_FACTURA = ("borrador", "pendiente", "enviada", "aceptada", "rechazada", "anulada")
 
 
 class Factura(Base):
@@ -18,7 +19,8 @@ class Factura(Base):
     __tablename__ = "facturas"
     __table_args__ = (
         CheckConstraint(
-            "estado IN ('borrador', 'enviada', 'aceptada', 'rechazada', 'anulada')", name="ck_facturas_estado"
+            "estado IN ('borrador', 'pendiente', 'enviada', 'aceptada', 'rechazada', 'anulada')",
+            name="ck_facturas_estado",
         ),
     )
 

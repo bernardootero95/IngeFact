@@ -2,7 +2,7 @@ import logging
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from src.core.alegra_client import AlegraClient
@@ -13,7 +13,7 @@ from src.domain.resolucion_dian import (
     GuardarResolucionDianRequest,
     ListaResolucionesAlegraResponse,
 )
-from src.infrastructure.db.models import Empresa, ResolucionDian
+from src.infrastructure.db.models import Empresa, Factura, ResolucionDian
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +141,9 @@ class ResolucionDianService:
                     "No se puede retroceder el consecutivo actual: ya se emitieron documentos con esta numeracion.",
                 )
 
+        if existia and data.prefijo != resolucion.prefijo:
+            self._exigir_nada_por_enviar(caja_id)
+
         resolucion.numero_resolucion = data.numero_resolucion
         resolucion.prefijo = data.prefijo
         resolucion.rango_minimo = data.rango_minimo
@@ -159,6 +162,20 @@ class ResolucionDianService:
         self.db.commit()
         self.db.refresh(resolucion)
         return resolucion
+
+    def _exigir_nada_por_enviar(self, caja_id: uuid.UUID | None) -> None:
+        """Lo vendido en la caja que aun no sale a la DIAN ya tiene numero con
+        el prefijo de antes."""
+        if caja_id is None:
+            return
+        por_enviar = self.db.execute(
+            select(func.count()).select_from(Factura).where(Factura.caja_id == caja_id, Factura.estado == "pendiente")
+        ).scalar_one()
+        if por_enviar:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "La caja tiene facturas por enviar a la DIAN con el prefijo actual. Cámbialo cuando terminen de salir.",
+            )
 
     def cargar_desde_alegra(self, empresa_id: uuid.UUID) -> ListaResolucionesAlegraResponse:
         """GET /resolutions/{nit} (solo produccion) -- trae TODAS las
@@ -195,7 +212,17 @@ class ResolucionDianService:
         return resolucion
 
     def incrementar_consecutivo(self, empresa_id: uuid.UUID, caja_id: uuid.UUID | None = None) -> int:
-        """UPDATE atomico de una sola sentencia -- Postgres serializa las
+        """El siguiente numero, confirmado de inmediato: se pide justo antes de
+        llamar a Alegra y otro envio no lo puede repetir."""
+        consecutivo = self.tomar_consecutivo(empresa_id, caja_id)
+        self.db.commit()
+        return consecutivo
+
+    def tomar_consecutivo(self, empresa_id: uuid.UUID, caja_id: uuid.UUID | None = None) -> int:
+        """No hace commit: si lo que se esta guardando falla, el numero no se
+        pierde.
+
+        UPDATE atomico de una sola sentencia -- Postgres serializa las
         filas en conflicto sin necesidad de un SELECT ... FOR UPDATE
         explicito. Pensado para que Sprint 8 (emision de facturas) solo
         tenga que llamarlo; no se expone por ruta todavia porque no hay
@@ -219,8 +246,6 @@ class ResolucionDianService:
             .returning(ResolucionDian.consecutivo_actual - 1)
         )
         fila = resultado.first()
-        self.db.commit()
-
         if fila is None:
             if self.obtener(empresa_id, caja_id) is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, _sin_resolucion(caja_id))

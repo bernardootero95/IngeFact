@@ -44,9 +44,11 @@ class AlegraClient:
             "Accept": "application/json",
         }
 
-    def _request(self, method: str, path: str, **kwargs) -> dict:
+    def _request(self, method: str, path: str, *, headers: dict | None = None, **kwargs) -> dict:
         try:
-            resp = httpx.request(method, f"{self._base_url}{path}", headers=self._headers, timeout=30, **kwargs)
+            resp = httpx.request(
+                method, f"{self._base_url}{path}", headers=self._headers | (headers or {}), timeout=30, **kwargs
+            )
         except httpx.TransportError as exc:
             # Timeout, conexion cortada o rechazada: sin esto un corte de red
             # salia como 500 y tumbaba el resto de la tanda en un envio masivo.
@@ -104,12 +106,16 @@ class AlegraClient:
             f"&identificationNumber={identification_number}",
         )
 
-    def create_invoice(self, payload: dict) -> dict:
+    def create_invoice(self, payload: dict, clave: str | None = None) -> dict:
         """POST /invoices. La respuesta 201 ya trae invoice.legalStatus
         (ACCEPTED|REJECTED) inline (verificado en Sprint 0/8, ver
         docs/alegra-investigacion.md) -- no hace falta esperar al webhook
-        para reflejar el resultado."""
-        return self._request("POST", "/invoices", json=payload)
+        para reflejar el resultado.
+
+        `clave` (Idempotency-Key): repetir el envio con la misma devuelve el
+        mismo documento en vez de crear otro."""
+        extra = {"headers": {"Idempotency-Key": clave}} if clave else {}
+        return self._request("POST", "/invoices", json=payload, **extra)
 
     def get_invoice(self, invoice_id: str) -> dict:
         """GET /invoices/{id} -- usado para re-pedir la URL S3 firmada del

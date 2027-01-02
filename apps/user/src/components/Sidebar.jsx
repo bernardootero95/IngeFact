@@ -88,6 +88,19 @@ const navItems = [
   },
 ];
 
+const CAJA = {
+  name: "Caja",
+  path: "/caja",
+  icon: (
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+    />
+  ),
+};
+
 const INVENTARIO = {
   name: "Inventario",
   path: "/inventory",
@@ -129,10 +142,11 @@ const CREDITOS = {
 
 const CONFIGURACION_PUNTO_VENTA = { name: "Punto de venta", path: "/settings/point-of-sale" };
 
-/** Lo que viene con el paquete de Punto de venta va después del catálogo. */
+/** Con el paquete de Punto de venta: la caja arriba, y lo demás después del catálogo. */
 function navItemsDe(empresa) {
   if (!paqueteDe(empresa, PUNTO_VENTA)) return navItems;
   return navItems.flatMap((item) => {
+    if (item.path === "/dashboard") return [item, CAJA];
     if (item.path === "/products") return [item, INVENTARIO, COMPRAS, ...(empresa.control_credito ? [CREDITOS] : [])];
     if (item.path === "/settings") return [{ ...item, children: [...item.children, CONFIGURACION_PUNTO_VENTA] }];
     return [item];

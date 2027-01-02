@@ -270,10 +270,10 @@ def verificar_cupo_disponible(db: Session, empresa_id, producto: str = PRODUCTO_
     se envia nada a la DIAN."""
     verificar_plan_vigente(db, empresa_id, producto)
     if _cupo_para_enviar(db, empresa_id, producto) == 0:
-        raise HTTPException(status.HTTP_409_CONFLICT, _mensaje_cupo_agotado(db, empresa_id, producto))
+        raise HTTPException(status.HTTP_409_CONFLICT, mensaje_cupo_agotado(db, empresa_id, producto))
 
 
-def _mensaje_cupo_agotado(db: Session, empresa_id, producto: str) -> str:
+def mensaje_cupo_agotado(db: Session, empresa_id, producto: str) -> str:
     if producto != PRODUCTO_PUNTO_VENTA:
         return "Se agoto el cupo de documentos del plan actual."
     suscripcion = obtener_suscripcion_activa(db, empresa_id, producto)
@@ -288,6 +288,8 @@ def _mensaje_cupo_agotado(db: Session, empresa_id, producto: str) -> str:
 # DIAN (ver aplicar_estado_legal y la reconciliacion).
 _ESTADOS_EN_VUELO = (
     (Factura, "enviada"),
+    # Vendida en la caja, aun sin transmitir: su cupo ya esta apartado.
+    (Factura, "pendiente"),
     (NotaCredito, "enviada"),
     (NotaDebito, "enviada"),
     (DocumentoSoporte, "enviado"),

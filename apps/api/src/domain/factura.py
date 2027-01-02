@@ -193,6 +193,8 @@ class FacturaListItemResponse(BaseModel):
     estado: str
     total: float
     cufe: str | None
+    # Las de la caja se corrigen desde la caja, no desde el listado.
+    caja_id: str | None = None
 
     @staticmethod
     def from_model(factura) -> "FacturaListItemResponse":
@@ -204,4 +206,5 @@ class FacturaListItemResponse(BaseModel):
             estado=factura.estado,
             total=float(factura.total),
             cufe=factura.cufe,
+            caja_id=str(factura.caja_id) if factura.caja_id else None,
         )
