@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularLinea, excluidoProporcional } from "./calculoLinea.js";
+import { calcularLinea, excluidoProporcional, precioSinImpuesto } from "./calculoLinea.js";
 
 describe("calcularLinea", () => {
   it("sin excluido calcula el IVA sobre todo el subtotal", () => {
@@ -30,6 +30,17 @@ describe("calcularLinea", () => {
 
   it("tolera valores vacios o no numericos", () => {
     expect(calcularLinea({ cantidad: "", precio: "abc", tarifa: undefined }).total).toBe(0);
+  });
+});
+
+describe("precioSinImpuesto", () => {
+  it("discrimina el IVA del precio final", () => {
+    expect(precioSinImpuesto({ precioVenta: 2500, tarifa: 19 })).toBe(2100.84);
+    expect(precioSinImpuesto({ precioVenta: 2500, tarifa: 0 })).toBe(2500);
+  });
+
+  it("el impuesto ya pagado no lleva IVA", () => {
+    expect(precioSinImpuesto({ precioVenta: 60000, tarifa: 19, valorExcluido: 9000 })).toBe(51857.14);
   });
 });
 

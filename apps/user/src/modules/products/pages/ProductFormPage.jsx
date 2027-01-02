@@ -10,7 +10,8 @@ import {
 import { SearchableSelect, Button, FormSkeleton, FieldError, fieldA11y } from "@ingefact/ui";
 import Sidebar from "../../../components/Sidebar";
 import Footer from "../../../components/Footer";
-import { calcularLinea } from "@ingefact/utils";
+import { precioAlCambiarIva, resumenPrecio } from "../precioProducto";
+import PrecioProducto, { DesglosePrecio } from "../components/PrecioProducto";
 import { validateField } from "./ProductFormPage.validation";
 
 const TIPOS_PRODUCTO = [
@@ -27,13 +28,11 @@ const emptyForm = {
   nombre: "",
   descripcion: "",
   precio: "",
+  precioIncluyeIva: true,
   unidad_medida: "",
   impuestoKey: "",
   valor_impuesto_excluido: "",
 };
-
-const formatoCOP = (valor) =>
-  new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(valor);
 
 const REQUIRED_FIELDS = ["codigo", "nombre", "precio", "unidad_medida"];
 const VALIDATED_ON_SUBMIT = [...REQUIRED_FIELDS, "codigo_barras", "valor_impuesto_excluido"];
@@ -85,7 +84,8 @@ export default function ProductFormPage() {
           codigo_barras: producto.codigo_barras || "",
           nombre: producto.nombre,
           descripcion: producto.descripcion || "",
-          precio: String(producto.precio),
+          precio: String(producto.precio_incluye_iva ? producto.precio_final : producto.precio),
+          precioIncluyeIva: producto.precio_incluye_iva,
           unidad_medida: producto.unidad_medida,
           impuestoKey: preset ? `${preset.tributo}-${preset.tarifa}` : "",
           valor_impuesto_excluido: Number(producto.valor_impuesto_excluido) > 0 ? String(producto.valor_impuesto_excluido) : "",
@@ -124,6 +124,12 @@ export default function ProductFormPage() {
     });
   };
 
+  const handleIncluyeIvaChange = (precioIncluyeIva) => {
+    // En un producto que ya se vende, cambiar la casilla no cambia lo que paga el cliente.
+    const precio = isEditing ? precioAlCambiarIva(precioProducto, precioIncluyeIva) : formData.precio;
+    setFormData({ ...formData, precioIncluyeIva, precio });
+  };
+
   const handleUnidadMedidaChange = (code) => {
     handleChange({ target: { name: "unidad_medida", value: code } });
   };
@@ -147,7 +153,7 @@ export default function ProductFormPage() {
       codigo_barras: formData.codigo_barras.trim() || null,
       nombre: formData.nombre.trim(),
       descripcion: formData.descripcion.trim() || null,
-      precio: Number(formData.precio),
+      [formData.precioIncluyeIva ? "precio_venta" : "precio"]: Number(formData.precio),
       unidad_medida: formData.unidad_medida,
       tributo: preset?.tributo || null,
       tarifa_impuesto: preset?.tarifa || 0,
@@ -172,9 +178,9 @@ export default function ProductFormPage() {
   };
 
   const impuesto = impuestoOptions.find((o) => o.key === formData.impuestoKey);
-  const conImpuestos = calcularLinea({
-    cantidad: 1,
+  const precioProducto = resumenPrecio({
     precio: formData.precio,
+    incluyeIva: formData.precioIncluyeIva,
     tarifa: impuesto?.tarifa,
     valorExcluido: formData.tipo === "bien" ? formData.valor_impuesto_excluido : 0,
   });
@@ -315,26 +321,14 @@ export default function ProductFormPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label htmlFor="precio" className="block text-sm font-medium text-neutralCustom-600 mb-1">
-                      Precio <span className="text-fiscal-danger" aria-hidden="true">*</span><span className="sr-only"> (obligatorio)</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      id="precio"
-                      name="precio"
-                      value={formData.precio}
-                      onChange={handleChange}
-                      className={`field w-full ${
-                        errors.precio ? "border-fiscal-danger field-invalid" : ""
-                      }`}
-                      placeholder="0.00"
-                      {...fieldA11y("precio", errors.precio)}
-                    />
-                    {errors.precio && <FieldError fieldId={"precio"}>{errors.precio}</FieldError>}
-                  </div>
+                  <PrecioProducto
+                    precio={formData.precio}
+                    incluyeIva={formData.precioIncluyeIva}
+                    impuesto={impuesto}
+                    error={errors.precio}
+                    onPrecioChange={handleChange}
+                    onIncluyeIvaChange={handleIncluyeIvaChange}
+                  />
 
                   <div>
                     <label htmlFor="unidad_medida" className="block text-sm font-medium text-neutralCustom-600 mb-1">
@@ -410,15 +404,7 @@ export default function ProductFormPage() {
                   )}
                 </div>
 
-                {Number(formData.precio) > 0 && (
-                  <p role="status" className="rounded-brand-md bg-neutralCustom-50 p-3 text-sm text-neutralCustom-600">
-                    Precio final al cliente:{" "}
-                    <strong className="font-semibold tabular-nums text-neutralCustom-800">
-                      {formatoCOP(conImpuestos.total)}
-                    </strong>
-                    {conImpuestos.impuesto > 0 && ` (incluye ${formatoCOP(conImpuestos.impuesto)} de ${impuesto.label})`}
-                  </p>
-                )}
+                {Number(formData.precio) > 0 && <DesglosePrecio resumen={precioProducto} impuesto={impuesto} />}
 
                 <div className="flex justify-end gap-3 pt-4 border-t border-neutralCustom-100">
                   <Button
