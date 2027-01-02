@@ -92,12 +92,12 @@ export function faltanExistencias(linea, lineas) {
 
 // --- Cambios del carrito --------------------------------------------------------
 
-/** El mismo producto al mismo precio suma a su línea; nada se agrega dos veces por error del lector. */
+/** El mismo producto al mismo precio suma a su línea. `ultima` es la que se acaba de tocar, para mostrarla. */
 export function agregarProducto(carrito, producto) {
   const repetida = carrito.lineas.find((l) => l.producto_id === producto.id && Number(l.precio) === producto.precio);
   if (repetida) {
     const cantidad = String(Number(((Number(repetida.cantidad) || 0) + 1).toFixed(3)));
-    return cambiarLinea(carrito, repetida.clave, { cantidad });
+    return { ...cambiarLinea(carrito, repetida.clave, { cantidad }), ultima: { clave: repetida.clave } };
   }
   const nueva = {
     clave: crypto.randomUUID(),
@@ -111,7 +111,7 @@ export function agregarProducto(carrito, producto) {
     cantidad: "1",
     descuento: { tipo: "$", valor: "" },
   };
-  return { ...carrito, lineas: [...carrito.lineas, nueva] };
+  return { ...carrito, lineas: [...carrito.lineas, nueva], ultima: { clave: nueva.clave } };
 }
 
 export const cambiarLinea = (carrito, clave, cambios) => ({

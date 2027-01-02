@@ -26,7 +26,6 @@ const REGIMEN = { 48: "Responsable de IVA", 49: "No responsable de IVA" };
 
 export function EncabezadoEmpresa({ empresa, logo }) {
   const comercial = empresa.nombre_comercial?.trim();
-  const ciudad = [empresa.municipio, empresa.departamento].filter(Boolean).join(", ");
   return (
     <div className="text-center">
       {logo && <img src={logo} alt="" className="mx-auto mb-1 max-h-16 max-w-[60%] object-contain grayscale" />}
@@ -35,7 +34,6 @@ export function EncabezadoEmpresa({ empresa, logo }) {
       <p>NIT {empresa.numero_identificacion}-{empresa.digito_verificacion}</p>
       {REGIMEN[empresa.regimen_fiscal] && <p>{REGIMEN[empresa.regimen_fiscal]}</p>}
       {empresa.direccion && <p>{empresa.direccion}</p>}
-      {ciudad && <p>{ciudad}</p>}
       {empresa.telefono && <p>Tel. {empresa.telefono}</p>}
     </div>
   );

@@ -10,7 +10,7 @@ const MAX_VISIBLES = 8;
 function BuscarCliente({ onElegir, onCancelar, conConsumidorFinal, volverA }) {
   const navigate = useNavigate();
   const [texto, setTexto] = useState("");
-  const [clientes, setClientes] = useState(null);
+  const [respuesta, setRespuesta] = useState(null);
   const [error, setError] = useState(null);
   const turno = useRef(0);
 
@@ -20,7 +20,7 @@ function BuscarCliente({ onElegir, onCancelar, conConsumidorFinal, volverA }) {
       listClientes(texto.trim())
         .then((lista) => {
           if (mio !== turno.current) return;
-          setClientes(lista.filter((c) => c.numero_identificacion !== CONSUMIDOR_FINAL));
+          setRespuesta({ texto, lista: lista.filter((c) => c.numero_identificacion !== CONSUMIDOR_FINAL) });
           setError(null);
         })
         .catch((err) => mio === turno.current && setError(err.message));
@@ -28,8 +28,17 @@ function BuscarCliente({ onElegir, onCancelar, conConsumidorFinal, volverA }) {
     return () => clearTimeout(espera);
   }, [texto]);
 
+  const clientes = respuesta?.lista;
+  const teclas = (e) => {
+    if (e.key === "Escape") onCancelar();
+    if (e.key !== "Enter" || e.target.id !== "buscar-cliente") return;
+    // Esto vive dentro del cobro: Enter elige al único que coincide, nunca cobra.
+    e.preventDefault();
+    if (respuesta?.texto === texto && texto.trim() && clientes.length === 1) onElegir(clientes[0]);
+  };
+
   return (
-    <div className="space-y-2" onKeyDown={(e) => e.key === "Escape" && onCancelar()}>
+    <div className="space-y-2" onKeyDown={teclas}>
       <label htmlFor="buscar-cliente" className="sr-only">Buscar cliente por nombre o identificación</label>
       <input id="buscar-cliente" type="search" autoFocus autoComplete="off" maxLength={100} value={texto}
         onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o identificación" className="field w-full" />

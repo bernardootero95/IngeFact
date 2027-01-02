@@ -1,12 +1,20 @@
+import { useRef } from "react";
 import { Button } from "@ingefact/ui";
 import { MEDIOS } from "../../credits/creditos";
 import { pesos } from "../../inventory/inventario";
 import { EFECTIVO, sugerirEfectivo } from "../carrito";
 
+const idDe = (medio) => `pago-${medio}`;
 const nombreDe = (medio) => MEDIOS.find((m) => m.value === medio).label;
 
 function ValorPago({ pago, total, unico, aCredito, resuelto, onCambiar, onQuitar }) {
-  const id = `pago-${pago.medio}`;
+  const campo = useRef(null);
+  const id = idDe(pago.medio);
+  // El foco vuelve al valor: ahí Enter cobra.
+  const poner = (valor) => {
+    onCambiar(valor);
+    campo.current.focus();
+  };
   const efectivo = pago.medio === EFECTIVO;
   return (
     <div className="p-3 bg-neutralCustom-50 rounded-brand-md space-y-2">
@@ -16,7 +24,7 @@ function ValorPago({ pago, total, unico, aCredito, resuelto, onCambiar, onQuitar
         </label>
         <div className="relative w-44">
           <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutralCustom-500">$</span>
-          <input id={id} type="number" inputMode="decimal" min="0" step="any" autoFocus={efectivo && unico} value={pago.valor}
+          <input ref={campo} id={id} type="number" inputMode="decimal" min="0" step="any" autoFocus value={pago.valor}
             placeholder={String(resuelto ?? 0)} onChange={(e) => onCambiar(e.target.value)}
             className="field field-lg w-full pl-7 text-right text-base tabular-nums" />
         </div>
@@ -24,9 +32,9 @@ function ValorPago({ pago, total, unico, aCredito, resuelto, onCambiar, onQuitar
       </div>
       {efectivo && unico && !aCredito && (
         <div className="flex flex-wrap gap-2 justify-end">
-          <Button size="sm" onClick={() => onCambiar("")}>Exacto</Button>
+          <Button size="sm" onClick={() => poner("")}>Exacto</Button>
           {sugerirEfectivo(total).map((valor) => (
-            <Button key={valor} size="sm" onClick={() => onCambiar(String(valor))}>{pesos(valor)}</Button>
+            <Button key={valor} size="sm" onClick={() => poner(String(valor))}>{pesos(valor)}</Button>
           ))}
         </div>
       )}
@@ -37,7 +45,10 @@ function ValorPago({ pago, total, unico, aCredito, resuelto, onCambiar, onQuitar
 /** Uno o varios medios. El que quede vacío completa lo que falta. */
 export default function PagosVenta({ pagos, setPagos, total, aCredito, resueltos }) {
   const alternar = (medio) => {
-    if (pagos.some((p) => p.medio === medio)) return;
+    if (pagos.some((p) => p.medio === medio)) {
+      document.getElementById(idDe(medio)).focus();
+      return;
+    }
     // Con un solo medio sin valor, elegir otro es cambiarlo; con valor, es un pago mixto.
     const cambia = pagos.length === 1 && pagos[0].valor === "" && !aCredito;
     setPagos(cambia ? [{ medio, valor: "" }] : [...pagos, { medio, valor: "" }]);

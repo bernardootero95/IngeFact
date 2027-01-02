@@ -54,7 +54,7 @@ export default function TurnoPage() {
       ) : (
         <AbrirTurno />
       )}
-      <Seccion titulo="Turnos anteriores">
+      <Seccion titulo="Turnos">
         <ListaPaginada key={turno?.id ?? "cerrado"} pedir={pedir} columnas={COLUMNAS} vacio="Aún no se ha abierto ningún turno.">
           {(t) => <Turno key={t.id} turno={t} />}
         </ListaPaginada>

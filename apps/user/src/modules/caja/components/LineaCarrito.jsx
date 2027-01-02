@@ -42,7 +42,7 @@ export default function LineaCarrito({ linea, lineas, onCambiar, onQuitar, onPro
   const editando = abierta || Boolean(errores.precio || errores.descuento);
 
   return (
-    <li className="p-3 space-y-2">
+    <li data-linea={linea.clave} className="p-3 space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-medium text-neutralCustom-800 break-words">{linea.nombre}</p>

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { consultarProductosVigentes, getCliente } from "@ingefact/core-api";
 import { useCaja } from "../CajaContext";
-import { actualizarConCatalogo, agregarProducto, errorCarrito } from "../carrito";
+import { actualizarConCatalogo, agregarProducto, cuentaCarrito, errorCarrito } from "../carrito";
 import AbrirTurno from "../components/AbrirTurno";
 import Aviso from "../components/Aviso";
+import BarraCobrar from "../components/BarraCobrar";
 import BuscadorProductos from "../components/BuscadorProductos";
 import Carrito from "../components/Carrito";
 
@@ -96,6 +97,10 @@ function Vender() {
         <BuscadorProductos campoRef={campo} onElegir={elegir} />
         <Carrito onCobrar={() => navigate("/caja/cobrar")} />
       </div>
+      {carrito.lineas.length > 0 && (
+        <BarraCobrar productos={carrito.lineas.length} total={Math.max(cuentaCarrito(carrito).total, 0)} disabled={!listo}
+          onVer={() => document.getElementById("venta").scrollIntoView()} onCobrar={() => navigate("/caja/cobrar")} />
+      )}
     </div>
   );
 }

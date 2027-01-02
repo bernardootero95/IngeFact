@@ -26,6 +26,7 @@ from src.core.security import create_access_token
 from src.core.tiempo import hoy_colombia
 from src.domain.caja import AbrirTurnoRequest, CerrarTurnoRequest, CrearVentaRequest, MovimientoCajaRequest
 from src.domain.credito import AbonoRequest, AutorizarCreditoRequest
+from src.domain.factura import FacturaListItemResponse
 from src.domain.producto_suscripcion import PRODUCTO_PUNTO_VENTA
 from src.domain.resolucion_dian import GuardarResolucionDianRequest
 from src.infrastructure.db.models import (
@@ -577,6 +578,8 @@ def test_la_rechazada_se_corrige_y_se_reenvia_con_su_numero(db_session, empresa,
     assert consulta.listar(empresa.id, filtro="por_corregir").items[0].id == venta.id
     assert "correo inválido" in consulta.detalle(venta).razon_rechazo
     assert "desde la caja" in _error(FacturaService(db_session).eliminar_borrador, empresa.id, venta.factura_id)
+    [en_lista] = FacturaService(db_session).listar(empresa.id)
+    assert FacturaListItemResponse.from_model(en_lista).caja_id  # el listado de la oficina no la deja editar
 
     alegra.falla = None
     cliente = _cliente(db_session, empresa)

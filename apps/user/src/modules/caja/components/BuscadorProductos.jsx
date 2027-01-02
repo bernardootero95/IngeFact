@@ -59,6 +59,11 @@ export default function BuscadorProductos({ campoRef, onElegir }) {
     return () => clearTimeout(espera);
   }, [texto, buscar]);
 
+  // El código que no sirvió queda seleccionado: el siguiente lo reemplaza.
+  useEffect(() => {
+    if (aviso) campoRef.current?.select();
+  }, [aviso, campoRef]);
+
   const pasar = async (e) => {
     e.preventDefault();
     const codigo = texto.trim();

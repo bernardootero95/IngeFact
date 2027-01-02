@@ -22,7 +22,7 @@ function Encabezado({ empresa, estado }) {
         <h1 className="text-base font-semibold text-neutralCustom-800 truncate">{estado?.caja ?? "Caja"}</h1>
         <p className="text-xs text-neutralCustom-500 truncate">{empresa.nombre_comercial || empresa.razon_social}</p>
       </div>
-      <nav aria-label="Caja" className="flex items-center gap-1 -mx-2 overflow-x-auto">
+      <nav aria-label="Caja" className="order-last w-full sm:order-none sm:w-auto flex items-center gap-1 -mx-2 overflow-x-auto">
         {SECCIONES.map(({ to, label, end }) => (
           <NavLink
             key={to}
@@ -76,7 +76,7 @@ function Caja({ empresa }) {
     <CajaContext.Provider value={{ estado, recargar, ...venta }}>
       <div className="h-dvh flex flex-col bg-neutralCustom-50 font-sans print:h-auto print:block print:bg-white">
         <Encabezado empresa={empresa} estado={estado} />
-        <main className="flex-1 min-h-0 overflow-y-auto print:overflow-visible">
+        <main className="relative flex-1 min-h-0 overflow-y-auto print:overflow-visible">
           {estado ? (
             <Outlet />
           ) : error ? (

@@ -38,7 +38,7 @@ export default function ResumenTurno({ turno }) {
         <Fila label="Base" valor={pesos(turno.base)} />
         <Fila label="Ventas en efectivo" valor={pesos(turno.medios.find((m) => m.medio === "efectivo")?.valor ?? 0)} />
         <Fila label="Entradas" valor={pesos(turno.entradas)} />
-        <Fila label="Salidas" valor={`−${pesos(turno.salidas)}`} />
+        <Fila label="Salidas" valor={turno.salidas > 0 ? `−${pesos(turno.salidas)}` : pesos(0)} />
         <Fila label="Debe haber" valor={pesos(turno.efectivo_esperado)} fuerte />
       </Bloque>
       <Bloque titulo="Entradas y salidas">

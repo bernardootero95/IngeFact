@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Button, ConfirmPopover } from "@ingefact/ui";
 import { pesos } from "../../inventory/inventario";
 import { useCaja } from "../CajaContext";
@@ -7,8 +8,17 @@ import ClienteVenta from "./ClienteVenta";
 import LineaCarrito from "./LineaCarrito";
 
 function Lineas({ carrito, setCarrito }) {
+  const lista = useRef(null);
+  const { ultima } = carrito;
+  useEffect(() => {
+    // Solo cuando la lista tiene su propia barra: en el celular movería toda la página.
+    const { scrollHeight, clientHeight } = lista.current;
+    if (!ultima || scrollHeight <= clientHeight) return;
+    lista.current.querySelector(`[data-linea="${ultima.clave}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [ultima]);
+
   return (
-    <ul aria-label="Productos de la venta" className="flex-1 min-h-0 lg:overflow-y-auto divide-y divide-neutralCustom-100">
+    <ul ref={lista} aria-label="Productos de la venta" className="flex-1 min-h-0 lg:overflow-y-auto divide-y divide-neutralCustom-100">
       {carrito.lineas.map((linea) => (
         <LineaCarrito
           key={linea.clave}
@@ -37,7 +47,7 @@ export default function Carrito({ onCobrar }) {
   const error = errorCarrito(carrito, { bloqueaSinExistencias: estado.bloquea_sin_existencias });
 
   return (
-    <section aria-label="Venta" className="flex flex-col min-h-0 bg-white border border-neutralCustom-100 rounded-brand-lg shadow-sm">
+    <section id="venta" aria-label="Venta" className="flex flex-col min-h-0 bg-white border border-neutralCustom-100 rounded-brand-lg shadow-sm">
       <div className="p-3 border-b border-neutralCustom-100">
         <ClienteVenta cliente={carrito.cliente} onCambiar={(cliente) => setCarrito((c) => ({ ...c, cliente }))} />
       </div>
@@ -61,14 +71,16 @@ export default function Carrito({ onCobrar }) {
             </ConfirmPopover>
           </div>
         )}
-        <div className="flex items-baseline justify-between" aria-live="polite">
+        <div className="hidden lg:flex items-baseline justify-between" aria-live="polite">
           <span className="text-sm text-neutralCustom-600">Total</span>
           <span className="text-3xl font-semibold text-neutralCustom-800 tabular-nums">{pesos(Math.max(total, 0))}</span>
         </div>
         {!vacio && error && <p className="text-sm text-fiscal-danger">{error}</p>}
-        <Button variant="primary" size="lg" fullWidth disabled={Boolean(error)} onClick={onCobrar} className="text-base">
-          Cobrar <kbd className="hidden lg:inline font-sans text-xs opacity-80">F4</kbd>
-        </Button>
+        <div className="hidden lg:block">
+          <Button variant="primary" size="lg" fullWidth disabled={Boolean(error)} onClick={onCobrar} className="text-base">
+            Cobrar <kbd className="font-sans text-xs opacity-80">F4</kbd>
+          </Button>
+        </div>
       </div>
     </section>
   );
