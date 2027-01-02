@@ -2,19 +2,20 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getCreditoCliente } from "@ingefact/core-api";
 import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
-import { ESTADO_PLAN, PUNTO_VENTA, estadoPlanDe, paqueteDe } from "../../plan/planEstado";
+import { ESTADO_PLAN, PUNTO_VENTA, estadoPlanDe } from "../../plan/planEstado";
 import { pesos } from "../../inventory/inventario";
+import { controlaCredito } from "../control";
 import { motivoSinCredito } from "../creditos";
 
 /**
  * Al facturar a crédito, cuánto más se le puede fiar al cliente. Solo con
- * Punto de venta vigente: a las demás empresas no se les controla el crédito.
+ * el control de crédito activo y el plan vigente: si no, la factura solo se envía.
  */
 export default function AvisoCredito({ clienteId, total, onPlazo }) {
   const { empresa } = useCurrentEmpresa();
   const [credito, setCredito] = useState(null);
   const controla =
-    Boolean(empresa && paqueteDe(empresa, PUNTO_VENTA)) && estadoPlanDe(empresa, PUNTO_VENTA) !== ESTADO_PLAN.VENCIDO;
+    controlaCredito(empresa) && estadoPlanDe(empresa, PUNTO_VENTA) !== ESTADO_PLAN.VENCIDO;
 
   useEffect(() => {
     if (!controla) return undefined;

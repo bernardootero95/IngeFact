@@ -247,4 +247,4 @@ export {
   registrarAbono,
   anularAbono,
 } from "./services/creditos.js";
-export { getConfiguracionPuntoVenta, configurarRemisiones } from "./services/puntoVenta.js";
+export { getConfiguracionPuntoVenta, configurarRemisiones, configurarControlCredito } from "./services/puntoVenta.js";

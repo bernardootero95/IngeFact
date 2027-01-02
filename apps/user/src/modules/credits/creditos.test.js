@@ -22,6 +22,7 @@ describe("validaciones", () => {
   it("el abono no supera la deuda", () => {
     expect(errorAbono("5000", 5000)).toBe("");
     expect(errorAbono("5001", 5000)).toMatch(/más de lo que debe/);
+    expect(errorAbono("24000", 23999.99)).toBe("");
     expect(errorAbono("", 5000)).not.toBe("");
   });
 

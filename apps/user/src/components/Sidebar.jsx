@@ -133,7 +133,7 @@ const CONFIGURACION_PUNTO_VENTA = { name: "Punto de venta", path: "/settings/poi
 function navItemsDe(empresa) {
   if (!paqueteDe(empresa, PUNTO_VENTA)) return navItems;
   return navItems.flatMap((item) => {
-    if (item.path === "/products") return [item, INVENTARIO, COMPRAS, CREDITOS];
+    if (item.path === "/products") return [item, INVENTARIO, COMPRAS, ...(empresa.control_credito ? [CREDITOS] : [])];
     if (item.path === "/settings") return [{ ...item, children: [...item.children, CONFIGURACION_PUNTO_VENTA] }];
     return [item];
   });

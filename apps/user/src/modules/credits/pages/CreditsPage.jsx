@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { listCreditos } from "@ingefact/core-api";
 import { Button, Pagination, TableSkeleton } from "@ingefact/ui";
 import { ErrorDeCarga } from "../../inventory/components/Avisos";
-import InventarioLayout from "../../inventory/components/InventarioLayout";
+import CreditosLayout from "../components/CreditosLayout";
 import { useSoloLectura } from "../../inventory/components/useSoloLectura";
 import { pesos } from "../../inventory/inventario";
 import AvisoCreditoVencido from "../components/AvisoCreditoVencido";
@@ -52,7 +52,7 @@ export default function CreditsPage() {
   const desde = (consulta.pagina - 1) * (datos?.por_pagina ?? 50);
 
   return (
-    <InventarioLayout
+    <CreditosLayout
       titulo="Créditos"
       subtitulo="A quién le fías, cuánto te debe y qué está vencido."
       acciones={
@@ -125,6 +125,6 @@ export default function CreditsPage() {
           </div>
         )}
       </section>
-    </InventarioLayout>
+    </CreditosLayout>
   );
 }

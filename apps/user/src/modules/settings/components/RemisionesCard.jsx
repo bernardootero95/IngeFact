@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { configurarRemisiones } from "@ingefact/core-api";
 import { Button, ConfirmPopover, FieldError, FormAlert, fieldA11y } from "@ingefact/ui";
+import EstadoOpcion from "./EstadoOpcion";
 
 /** Ventas de la caja que no van a la DIAN. Para activarlas hay que aceptar el aviso. */
 export default function RemisionesCard({ config, soloLectura, onCambio }) {
@@ -38,9 +39,7 @@ export default function RemisionesCard({ config, soloLectura, onCambio }) {
         <div className="min-w-0 flex-1 basis-64">
           <h3 id="remisiones" className="flex items-center gap-2 text-base font-semibold text-neutralCustom-800">
             Remisiones
-            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${activas ? "bg-brand-50 text-brand-600" : "bg-neutralCustom-100 text-neutralCustom-600"}`}>
-              {activas ? "Activas" : "Apagadas"}
-            </span>
+            <EstadoOpcion activa={activas} textos={["Activas", "Apagadas"]} />
           </h3>
           <p className="mt-1 text-sm text-neutralCustom-600">
             Ventas de la caja sin factura electrónica. Descuentan inventario y suman al turno, no gastan tu cupo de

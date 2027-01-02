@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { getCreditoCliente } from "@ingefact/core-api";
 import { FormSkeleton, ToastAlert } from "@ingefact/ui";
 import { ErrorDeCarga } from "../../inventory/components/Avisos";
-import InventarioLayout from "../../inventory/components/InventarioLayout";
+import CreditosLayout from "../components/CreditosLayout";
 import { useSoloLectura } from "../../inventory/components/useSoloLectura";
 import { pesos } from "../../inventory/inventario";
 import AbonoForm from "../components/AbonoForm";
@@ -62,7 +62,7 @@ export default function CreditClientPage() {
   };
 
   return (
-    <InventarioLayout
+    <CreditosLayout
       titulo={credito?.nombre ?? "Crédito"}
       subtitulo={credito?.identificacion}
       ruta={[{ label: "Créditos", to: "/credits" }]}
@@ -103,6 +103,6 @@ export default function CreditClientPage() {
         </div>
       )}
       <ToastAlert message={mensaje} type="success" onClose={() => setMensaje(null)} />
-    </InventarioLayout>
+    </CreditosLayout>
   );
 }

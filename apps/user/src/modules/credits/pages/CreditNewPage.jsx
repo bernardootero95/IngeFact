@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { listClientes } from "@ingefact/core-api";
 import { Button, FieldError, FormSkeleton, SearchableSelect } from "@ingefact/ui";
 import { ErrorDeCarga } from "../../inventory/components/Avisos";
-import InventarioLayout from "../../inventory/components/InventarioLayout";
+import CreditosLayout from "../components/CreditosLayout";
 
 const nombreYDocumento = (opcion) => `${opcion.value} · ${opcion.documento}`;
 
@@ -37,7 +37,7 @@ export default function CreditNewPage() {
   };
 
   return (
-    <InventarioLayout titulo="Dar crédito a un cliente" ruta={[{ label: "Créditos", to: "/credits" }]} actual="Nuevo">
+    <CreditosLayout titulo="Dar crédito a un cliente" ruta={[{ label: "Créditos", to: "/credits" }]} actual="Nuevo">
       <div className="max-w-xl bg-white border border-neutralCustom-100 rounded-brand-lg shadow-sm p-6">
         {error ? (
           <ErrorDeCarga onReintentar={cargar}>No se pudieron cargar los clientes: {error}</ErrorDeCarga>
@@ -75,6 +75,6 @@ export default function CreditNewPage() {
           </form>
         )}
       </div>
-    </InventarioLayout>
+    </CreditosLayout>
   );
 }

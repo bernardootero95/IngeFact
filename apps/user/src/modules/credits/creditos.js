@@ -44,7 +44,8 @@ export function errorPlazo(valor) {
 export function errorAbono(valor, saldo) {
   if (!esPositivo(valor)) return "Escribe cuánto te pagó, mayor a 0.";
   if (masDeDosDecimales(valor)) return "El valor admite hasta 2 decimales.";
-  return Number(valor) > saldo ? `No puede ser más de lo que debe: ${pesos(saldo)}.` : "";
+  // El IVA deja centavos: quien debe 23.999,99 puede pagar 24.000.
+  return Number(valor) >= saldo + 1 ? `No puede ser más de lo que debe: ${pesos(saldo)}.` : "";
 }
 
 export function errorFechaAbono(valor, hoy = fechaHoyColombia()) {
