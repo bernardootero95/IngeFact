@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,14 @@ def calcular_linea(
         impuesto_linea=impuesto_linea,
         total_linea=round(subtotal_linea + impuesto_linea, 2),
     )
+
+
+def precio_sin_impuesto(precio_venta: float, tarifa: float, valor_impuesto_excluido: float = 0) -> float:
+    """El precio antes de IVA de una unidad cuyo precio final ya lo trae. Es
+    la cuenta inversa de calcular_linea: el impuesto excluido no paga IVA."""
+    venta, excluido = Decimal(str(precio_venta)), Decimal(str(valor_impuesto_excluido))
+    factor = Decimal(str(tarifa)) / 100
+    return float(((venta + excluido * factor) / (1 + factor)).quantize(Decimal("0.01"), ROUND_HALF_UP))
 
 
 def excluido_proporcional(

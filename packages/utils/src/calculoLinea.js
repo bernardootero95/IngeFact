@@ -17,3 +17,9 @@ export function excluidoProporcional(valorExcluidoOrigen, cantidadOrigen, cantid
   if (origen <= 0) return 0;
   return redondear(((Number(valorExcluidoOrigen) || 0) * (Number(cantidad) || 0)) / origen);
 }
+
+/** El precio antes de IVA de una unidad cuyo precio final ya lo trae: la cuenta inversa de calcularLinea. */
+export function precioSinImpuesto({ precioVenta, tarifa, valorExcluido = 0 }) {
+  const factor = (Number(tarifa) || 0) / 100;
+  return redondear(((Number(precioVenta) || 0) + (Number(valorExcluido) || 0) * factor) / (1 + factor));
+}

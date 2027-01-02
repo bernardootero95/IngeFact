@@ -240,3 +240,11 @@ export {
   consultarPreciosAnteriores,
   getPreciosProducto,
 } from "./services/compras.js";
+export {
+  listCreditos,
+  getCreditoCliente,
+  autorizarCredito,
+  registrarAbono,
+  anularAbono,
+} from "./services/creditos.js";
+export { getConfiguracionPuntoVenta, configurarRemisiones, configurarControlCredito } from "./services/puntoVenta.js";

@@ -164,6 +164,9 @@ export default function ProductsPage() {
                       <td className="px-6 py-4 capitalize">{p.tipo}</td>
                       <td className="px-6 py-4 text-right">
                         {formatCOP(p.precio)}
+                        {p.precio_final !== p.precio && (
+                          <span className="block text-xs text-neutralCustom-500">{formatCOP(p.precio_final)} con impuesto</span>
+                        )}
                       </td>
                       <td className="px-6 py-4">
                         {p.tributo ? `${p.tributo} · ${p.tarifa_impuesto}%` : "Excluido"}

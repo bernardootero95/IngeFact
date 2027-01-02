@@ -147,6 +147,11 @@ class ProductoService:
             "tarifa_impuesto": data.tarifa_impuesto,
         }
         if existente is not None:
+            cambia_precio = (float(existente.precio), float(existente.tarifa_impuesto)) != (
+                round(data.precio_unitario, 2), data.tarifa_impuesto,
+            )
+            if cambia_precio:
+                existente.precio_venta = None
             for campo, valor in campos.items():
                 setattr(existente, campo, valor)
             self.db.add(existente)

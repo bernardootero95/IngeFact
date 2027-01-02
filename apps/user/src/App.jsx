@@ -10,6 +10,10 @@ import ResetPassword from "./modules/auth/pages/ResetPassword";
 import ChangePasswordPage from "./modules/auth/pages/ChangePasswordPage";
 import AcceptTermsPage from "./modules/auth/pages/AcceptTermsPage";
 import Dashboard from "./modules/dashboard/pages/Dashboard";
+import CreditsPage from "./modules/credits/pages/CreditsPage";
+import CreditNewPage from "./modules/credits/pages/CreditNewPage";
+import CreditClientPage from "./modules/credits/pages/CreditClientPage";
+import PuntoVentaSettingsPage from "./modules/settings/pages/PuntoVentaSettingsPage";
 import PurchasesPage from "./modules/purchases/pages/PurchasesPage";
 import PurchaseCufePage from "./modules/purchases/pages/PurchaseCufePage";
 import PurchaseFormPage from "./modules/purchases/pages/PurchaseFormPage";
@@ -559,6 +563,42 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ProductFormPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/credits"
+          element={
+            <ProtectedRoute>
+              <CreditsPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/credits/new"
+          element={
+            <ProtectedRoute>
+              <CreditNewPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/credits/:clienteId"
+          element={
+            <ProtectedRoute>
+              <CreditClientPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/settings/point-of-sale"
+          element={
+            <ProtectedRoute>
+              <PuntoVentaSettingsPage />
             </ProtectedRoute>
           }
         />

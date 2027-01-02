@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from src.application.credito_facturas import CreditoFacturas
 from src.application.envio_exclusivo import envio_exclusivo
 from src.application.firma_digital import obtener_firma_cacheada
 from src.application.estado_legal import aplicar_estado_legal
@@ -383,6 +384,9 @@ class FacturaService:
         verificar_cupo_disponible(self.db, empresa_id, producto_de_factura(factura))
         inventario = InventarioDocumentos(self.db)
         inventario.exigir_existencias(empresa, factura)
+        credito = CreditoFacturas(self.db)
+        if forma_pago == FORMA_PAGO_CREDITO:
+            credito.exigir_credito(factura)
 
         # Reenvio de una factura rechazada: reutiliza el numero ya asignado (ver
         # actualizar_borrador) en vez de pedir uno nuevo.
@@ -418,6 +422,7 @@ class FacturaService:
 
         self.db.add(factura)
         inventario.al_aceptar_factura(factura)
+        credito.al_enviar_factura(factura)
         self.db.commit()
         self.db.refresh(factura)
 

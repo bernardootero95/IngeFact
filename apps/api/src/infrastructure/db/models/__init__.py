@@ -10,6 +10,7 @@ from src.infrastructure.db.models.empleado import Empleado
 from src.infrastructure.db.models.empresa import CompanyStatus, Empresa
 from src.infrastructure.db.models.factura import Factura, FacturaLinea
 from src.infrastructure.db.models.compra import Compra, CompraLinea, ProductoProveedor
+from src.infrastructure.db.models.credito import Abono, AbonoAplicacion, CuentaCobrar
 from src.infrastructure.db.models.factura_recibida import EventoReceptor, FacturaRecibida
 from src.infrastructure.db.models.habilitacion_dian import HabilitacionDian
 from src.infrastructure.db.models.historial_empresa import HistorialEmpresa
@@ -33,6 +34,9 @@ from src.infrastructure.db.models.venta_paquete import VentaPaquete
 from src.infrastructure.db.models.conciliacion_alegra import ConciliacionAlegra
 
 __all__ = [
+    "Abono",
+    "AbonoAplicacion",
+    "CuentaCobrar",
     "BolsaCatalogo",
     "BolsaEmpresa",
     "Caja",

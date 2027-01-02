@@ -1,8 +1,9 @@
 /**
  * Barra superior de un listado de documentos: busqueda por texto libre y
  * filtro por estado. `estados` es [{ value, label }] sin la opcion "Todos".
+ * `children` son filtros adicionales.
  */
-export default function FiltrosListado({ search, onSearch, placeholder, estado, onEstado, estados }) {
+export default function FiltrosListado({ search, onSearch, placeholder, estado, onEstado, estados, etiquetaEstado = "Filtrar por estado", todos = "Todos los estados", children }) {
   return (
     <div className="p-4 border-b border-neutralCustom-100 bg-neutralCustom-50/50 flex flex-wrap justify-between items-center gap-3">
       <div className="relative w-full sm:w-80">
@@ -24,14 +25,17 @@ export default function FiltrosListado({ search, onSearch, placeholder, estado, 
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
       </div>
-      <select value={estado} aria-label="Filtrar por estado" onChange={(e) => onEstado(e.target.value)} className="field">
-        <option value="">Todos los estados</option>
-        {estados.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+      <div className="flex flex-wrap gap-3">
+        <select value={estado} aria-label={etiquetaEstado} onChange={(e) => onEstado(e.target.value)} className="field">
+          <option value="">{todos}</option>
+          {estados.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        {children}
+      </div>
     </div>
   );
 }

@@ -15,6 +15,10 @@ import FiltrosListado from "../../../components/documentos/FiltrosListado";
 import EliminarBorradorAccion from "../../../components/documentos/EliminarBorradorAccion";
 import DuplicarAccion from "../../../components/documentos/DuplicarAccion";
 import useListadoDocumentos from "../../../hooks/useListadoDocumentos";
+import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
+import { controlaCredito } from "../../credits/control";
+import EstadoPago from "../components/EstadoPago";
+import { FILTROS_PAGO, estadoDian, filtrarPorEstados } from "../pagoFactura";
 import { abrirRepresentacion } from "../../../utils/representacionPdf";
 
 const formatCOP = (value) =>
@@ -53,6 +57,12 @@ export default function InvoicesListPage() {
   const listado = useListadoDocumentos(listFacturas, {
     searchKeys: ["numero_completo", "cliente_nombre", "fecha"],
   });
+  // Con control de crédito hay dos estados: el de la DIAN y el de pago.
+  const conPago = controlaCredito(useCurrentEmpresa().empresa);
+  const [dian, setDian] = useState("");
+  const [pago, setPago] = useState("");
+  const filtradas = conPago ? filtrarPorEstados(listado.filtrados, { dian, pago }) : listado.filtrados;
+  const hayFiltros = listado.hayFiltros || Boolean(conPago && (dian || pago));
   const [toast, setToast] = useState({ message: null, type: "success" });
 
   const handleVerRepresentacion = (factura) =>
@@ -83,7 +93,8 @@ export default function InvoicesListPage() {
     }
   };
 
-  const view = useTableView(listado.filtrados);
+  const estadoVisible = conPago ? estadoDian : (estado) => estado;
+  const view = useTableView(filtradas);
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-neutralCustom-50 font-sans">
       <Sidebar />
@@ -111,10 +122,23 @@ export default function InvoicesListPage() {
               search={listado.search}
               onSearch={listado.setSearch}
               placeholder="Buscar por número, cliente o fecha..."
-              estado={listado.estado}
-              onEstado={listado.setEstado}
-              estados={ESTADOS}
-            />
+              {...(conPago
+                ? {
+                    estado: dian,
+                    onEstado: setDian,
+                    estados: ESTADOS.filter((e) => e.value !== "anulada"),
+                    etiquetaEstado: "Filtrar por estado en la DIAN",
+                    todos: "DIAN: todos",
+                  }
+                : { estado: listado.estado, onEstado: listado.setEstado, estados: ESTADOS })}
+            >
+              {conPago && (
+                <select value={pago} aria-label="Filtrar por estado de pago" onChange={(e) => setPago(e.target.value)} className="field">
+                  <option value="">Pago: todos</option>
+                  {FILTROS_PAGO.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                </select>
+              )}
+            </FiltrosListado>
 
             {listado.loading ? (
               <TableSkeleton columns={6} label="Cargando facturas..." />
@@ -128,7 +152,7 @@ export default function InvoicesListPage() {
                   Reintentar
                 </Button>
               </div>
-            ) : listado.filtrados.length > 0 ? (
+            ) : filtradas.length > 0 ? (
               <>
               <table className="w-full text-left text-sm text-neutralCustom-600">
                 <thead className="bg-neutralCustom-50 text-neutralCustom-500 text-xs uppercase border-b border-neutralCustom-100">
@@ -136,7 +160,8 @@ export default function InvoicesListPage() {
                     <SortableTh sortKey="numero_completo" sort={view.sort} onSort={view.toggleSort}>Número</SortableTh>
                     <SortableTh sortKey="cliente_nombre" sort={view.sort} onSort={view.toggleSort}>Cliente</SortableTh>
                     <SortableTh sortKey="fecha" sort={view.sort} onSort={view.toggleSort}>Fecha</SortableTh>
-                    <SortableTh sortKey="estado" sort={view.sort} onSort={view.toggleSort}>Estado</SortableTh>
+                    <SortableTh sortKey="estado" sort={view.sort} onSort={view.toggleSort}>{conPago ? "DIAN" : "Estado"}</SortableTh>
+                    {conPago && <th scope="col" className="px-6 py-3 font-semibold">Pago</th>}
                     <SortableTh sortKey="total" sort={view.sort} onSort={view.toggleSort} align="right">Total</SortableTh>
                     <th scope="col" className="px-6 py-3 text-right font-semibold">Acciones</th>
                   </tr>
@@ -148,16 +173,17 @@ export default function InvoicesListPage() {
                         <ClickableRow.Link to={`/invoices/${f.id}`}>{f.numero_completo || "Sin enviar"}</ClickableRow.Link>
                       </td>
                       <td className="px-6 py-4">{f.cliente_nombre}</td>
-                      <td className="px-6 py-4">{f.fecha}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">{f.fecha}</td>
                       <td className="px-6 py-4">
                         <span
                           className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-                            ESTADO_BADGE[f.estado] || ESTADO_BADGE.borrador
+                            ESTADO_BADGE[estadoVisible(f.estado)] || ESTADO_BADGE.borrador
                           }`}
                         >
-                          {ESTADO_LABEL[f.estado] || f.estado}
+                          {ESTADO_LABEL[estadoVisible(f.estado)] || f.estado}
                         </span>
                       </td>
+                      {conPago && <td className="px-6 py-4"><EstadoPago pago={f.pago} /></td>}
                       <td className="px-6 py-4 text-right font-medium text-neutralCustom-800">
                         {formatCOP(f.total)}
                       </td>
@@ -243,14 +269,14 @@ export default function InvoicesListPage() {
                   </svg>
                 </div>
                 <h3 className="text-base font-bold text-neutralCustom-800 mb-1">
-                  {listado.hayFiltros ? "No se encontraron facturas" : "No tienes facturas registradas"}
+                  {hayFiltros ? "No se encontraron facturas" : "No tienes facturas registradas"}
                 </h3>
                 <p className="text-sm text-neutralCustom-500 mb-6 max-w-sm mx-auto">
-                  {listado.hayFiltros
+                  {hayFiltros
                     ? "Prueba con otro filtro."
                     : "Crea tu primera factura para empezar a facturar electrónicamente."}
                 </p>
-                {!listado.hayFiltros && (
+                {!hayFiltros && (
                   <Button
                     onClick={() => navigate("/invoices/new")}
                     variant="primary"

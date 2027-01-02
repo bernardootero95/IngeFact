@@ -114,10 +114,29 @@ const COMPRAS = {
   ),
 };
 
-/** Inventario y Compras vienen con el paquete de Punto de venta: van después del catálogo. */
+const CREDITOS = {
+  name: "Créditos",
+  path: "/credits",
+  icon: (
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+    />
+  ),
+};
+
+const CONFIGURACION_PUNTO_VENTA = { name: "Punto de venta", path: "/settings/point-of-sale" };
+
+/** Lo que viene con el paquete de Punto de venta va después del catálogo. */
 function navItemsDe(empresa) {
   if (!paqueteDe(empresa, PUNTO_VENTA)) return navItems;
-  return navItems.flatMap((item) => (item.path === "/products" ? [item, INVENTARIO, COMPRAS] : [item]));
+  return navItems.flatMap((item) => {
+    if (item.path === "/products") return [item, INVENTARIO, COMPRAS, ...(empresa.control_credito ? [CREDITOS] : [])];
+    if (item.path === "/settings") return [{ ...item, children: [...item.children, CONFIGURACION_PUNTO_VENTA] }];
+    return [item];
+  });
 }
 
 export default function Sidebar() {

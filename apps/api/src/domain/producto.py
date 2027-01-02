@@ -2,7 +2,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from src.core.calculo_linea import precio_sin_impuesto
+
 TIPOS_VALIDOS = ("bien", "servicio")
+MAX_PRECIO = 99_999_999_999
 
 
 class ProductoRequestBase(BaseModel):
@@ -11,7 +14,9 @@ class ProductoRequestBase(BaseModel):
     codigo_barras: str | None = Field(default=None, max_length=50)
     nombre: str
     descripcion: str | None = None
-    precio: float
+    # Antes de impuestos. Sale de precio_venta si se escribe el precio final.
+    precio: float | None = None
+    precio_venta: float | None = Field(default=None, ge=0, le=MAX_PRECIO, allow_inf_nan=False)
     unidad_medida: str
     tributo: str | None = None
     tarifa_impuesto: float = 0
@@ -58,8 +63,8 @@ class ProductoRequestBase(BaseModel):
 
     @field_validator("precio")
     @classmethod
-    def precio_no_negativo(cls, v: float) -> float:
-        if v < 0:
+    def precio_no_negativo(cls, v: float | None) -> float | None:
+        if v is not None and v < 0:
             raise ValueError("El precio debe ser mayor o igual a 0.")
         return v
 
@@ -78,7 +83,12 @@ class ProductoRequestBase(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def valor_impuesto_excluido_dentro_del_precio(self) -> "ProductoRequestBase":
+    def resolver_precio(self) -> "ProductoRequestBase":
+        if self.precio_venta is not None:
+            self.precio_venta = round(self.precio_venta, 2)
+            self.precio = precio_sin_impuesto(self.precio_venta, self.tarifa_impuesto, self.valor_impuesto_excluido)
+        if self.precio is None:
+            raise ValueError("El precio es obligatorio.")
         if self.valor_impuesto_excluido > self.precio:
             raise ValueError("El impuesto excluido de IVA no puede ser mayor al precio.")
         return self
@@ -100,6 +110,11 @@ class ProductoResponse(BaseModel):
     nombre: str
     descripcion: str | None
     precio: float
+    # Lo que paga el cliente por una unidad. No se llama como el campo del
+    # request: quien lee un producto y lo devuelve editado (la API externa)
+    # mandaria el precio viejo.
+    precio_final: float
+    precio_incluye_iva: bool
     unidad_medida: str
     tributo: str | None
     tarifa_impuesto: float
@@ -117,6 +132,8 @@ class ProductoResponse(BaseModel):
             nombre=producto.nombre,
             descripcion=producto.descripcion,
             precio=float(producto.precio),
+            precio_final=producto.precio_final,
+            precio_incluye_iva=producto.precio_venta is not None,
             unidad_medida=producto.unidad_medida,
             tributo=producto.tributo,
             tarifa_impuesto=float(producto.tarifa_impuesto),

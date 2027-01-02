@@ -19,6 +19,8 @@ import Footer from "../../../components/Footer";
 import EnviarCorreoPopover from "../../../components/EnviarCorreoPopover";
 import { InfoEmisor, InfoReceptor } from "../../../components/InfoEmisorReceptor";
 import { useCurrentEmpresa } from "../../../context/useCurrentEmpresa";
+import PagoDeFactura from "../components/PagoDeFactura";
+import { estadoDian } from "../pagoFactura";
 import { abrirRepresentacion } from "../../../utils/representacionPdf";
 
 const formatCOP = (value) =>
@@ -170,12 +172,15 @@ export default function InvoiceDetailPage() {
     setIsLoadingPdf(false);
   };
 
+  // Con estado de pago aparte, aquí solo va lo que dijo la DIAN.
+  const estadoInfo = ESTADO_INFO[factura?.pago ? estadoDian(factura.estado) : factura?.estado] || ESTADO_INFO.borrador;
+
   const historial = factura
     ? [
         { label: "Factura creada", fecha: factura.creado },
         factura.fecha_envio && { label: "Factura enviada a la DIAN", fecha: factura.fecha_envio },
         factura.fecha_respuesta &&
-          (factura.estado === "aceptada"
+          (estadoDian(factura.estado) === "aceptada"
             ? { label: "Factura aceptada por la DIAN — CUFE generado", fecha: factura.fecha_respuesta }
             : { label: `Factura rechazada por la DIAN — ${factura.razon_rechazo}`, fecha: factura.fecha_respuesta }),
       ].filter(Boolean)
@@ -214,11 +219,11 @@ export default function InvoiceDetailPage() {
                 <div className="flex items-center justify-between mb-4">
                   <span
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold ${
-                      (ESTADO_INFO[factura.estado] || ESTADO_INFO.borrador).classes
+                      estadoInfo.classes
                     }`}
                   >
                     <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
-                    {(ESTADO_INFO[factura.estado] || ESTADO_INFO.borrador).label}
+                    {estadoInfo.label}
                   </span>
                 </div>
 
@@ -359,6 +364,8 @@ export default function InvoiceDetailPage() {
                   )}
                 </div>
               </div>
+
+              {factura.pago && <PagoDeFactura pago={factura.pago} clienteId={factura.cliente_id} />}
 
               <div className="bg-white border border-neutralCustom-100 rounded-brand-lg shadow-sm p-6">
                 <h3 className="text-sm font-semibold text-neutralCustom-800 mb-3">Información general</h3>

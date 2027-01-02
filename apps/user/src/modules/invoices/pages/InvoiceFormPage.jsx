@@ -17,9 +17,12 @@ import SeccionCliente from "../components/SeccionCliente";
 import SeccionLineas from "../components/SeccionLineas";
 import SeccionNotas from "../components/SeccionNotas";
 import AvisoFaltantes from "../../inventory/components/AvisoFaltantes";
+import AvisoCredito from "../../credits/components/AvisoCredito";
+import { sumarDias } from "../../credits/creditos";
 import SeccionResumen from "../components/SeccionResumen";
 import { Button, FormSkeleton } from "@ingefact/ui";
 import {
+  calcularTotales,
   validateCliente,
   validateFecha,
   validateLineas,
@@ -276,6 +279,20 @@ export default function InvoiceFormPage() {
     setErrors((prev) => ({ ...prev, fechaVencimiento: validateFechaVencimiento(formaPago, value, fecha) }));
   };
 
+  // El plazo del cliente propone el vencimiento (otro cliente u otra fecha lo
+  // vuelven a proponer); si ya se escribió uno, se respeta.
+  const vencimientoPropuesto = useRef("");
+  const proponerVencimiento = useCallback(
+    (plazoDias) => {
+      const anterior = vencimientoPropuesto.current;
+      const propuesto = sumarDias(fecha, plazoDias);
+      vencimientoPropuesto.current = propuesto;
+      setFechaVencimiento((actual) => (!actual || actual === anterior ? propuesto : actual));
+      setErrors((prev) => ({ ...prev, fechaVencimiento: "" }));
+    },
+    [fecha],
+  );
+
   const handleNotasChange = (value) => {
     setNotas(value);
     setErrors((prev) => ({ ...prev, notas: validateNotas(value) }));
@@ -441,6 +458,15 @@ export default function InvoiceFormPage() {
                 />
 
                 <SeccionNotas notas={notas} error={errors.notas} onNotasChange={handleNotasChange} />
+
+                {formaPago === FORMA_PAGO_CREDITO && cliente && (
+                  <AvisoCredito
+                    key={cliente.id}
+                    clienteId={cliente.id}
+                    total={calcularTotales(lineas).total}
+                    onPlazo={proponerVencimiento}
+                  />
+                )}
 
                 <AvisoFaltantes lineas={lineas} facturaId={facturaId} />
 

@@ -26,6 +26,7 @@ from src.presentation.routes import (
     tenant_cajas,
     tenant_clientes,
     tenant_compras,
+    tenant_credito,
     tenant_cotizaciones,
     tenant_dashboard,
     tenant_documentos_soporte,
@@ -42,6 +43,7 @@ from src.presentation.routes import (
     tenant_notas_debito,
     tenant_productos,
     tenant_proveedores,
+    tenant_punto_venta,
     tenant_resolucion,
     tenant_resolucion_documento_soporte,
     usuarios_admin,
@@ -108,6 +110,8 @@ app.include_router(tenant_productos.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_impuestos.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_inventario.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_compras.router, dependencies=PLAN_NO_VENCIDO)
+app.include_router(tenant_credito.router, dependencies=PLAN_NO_VENCIDO)
+app.include_router(tenant_punto_venta.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_cotizaciones.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_facturas.router, dependencies=PLAN_NO_VENCIDO)
 app.include_router(tenant_facturas_recibidas.router, dependencies=PLAN_NO_VENCIDO)

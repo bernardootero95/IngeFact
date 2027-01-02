@@ -13,11 +13,15 @@ export function ErrorDeCarga({ children, onReintentar }) {
   );
 }
 
-export function AvisoSoloLectura() {
+export function AvisoSoloLectura({ children }) {
   return (
     <p className="mb-4 p-3 bg-amber-50 border border-amber-300 text-amber-700 text-sm rounded-brand-md">
-      Tu plan de Punto de venta venció. Puedes consultar tu inventario y tus facturas lo siguen descontando, pero para
-      registrar compras o ajustes debes renovarlo.
+      {children ?? (
+        <>
+          Tu plan de Punto de venta venció. Puedes consultar tu inventario y tus facturas lo siguen descontando, pero
+          para registrar compras o ajustes debes renovarlo.
+        </>
+      )}
     </p>
   );
 }
